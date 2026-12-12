@@ -53,7 +53,7 @@ fn platform_info() -> PlatformInfo {
 }
 
 #[tauri::command]
-fn lock_kid(app: AppHandle, combo: Combo) -> Result<LockReport, String> {
+fn lock_kid(app: AppHandle, combo: Combo, allow_layout: Option<bool>) -> Result<LockReport, String> {
     let win = app
         .get_webview_window("main")
         .ok_or_else(|| "main window not found".to_string())?;
@@ -67,7 +67,7 @@ fn lock_kid(app: AppHandle, combo: Combo) -> Result<LockReport, String> {
         let _ = win.set_fullscreen(true);
     }
     let _ = win.set_focus();
-    Ok(lock::engage(&app, &win, &combo))
+    Ok(lock::engage(&app, &win, &combo, allow_layout.unwrap_or(true)))
 }
 
 /// Troubleshooting: W4K_SKIP=topmost,fullscreen,keylock leaves out parts of

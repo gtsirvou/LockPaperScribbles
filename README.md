@@ -22,12 +22,17 @@ The page and settings are saved in `%APPDATA%\words4kids` (Windows) or
 
 - **Windows:** Win key, Alt (so no Alt+Tab, Alt+F4, Alt+Esc, Alt+Space or window
   menu; AltGr still types letters), F10, Ctrl+Esc, Ctrl+Shift+Esc, the menu key,
-  media/browser keys, keyboard-layout switching; the mouse can't leave the window
+  media/browser keys; the mouse can't leave the window
   and the app takes focus back if something else grabs it. Ctrl+Alt+Del and Win+L
   can't be blocked (Windows reserves them). The key blocking runs in a hidden
   second copy of `words4kids.exe` (Windows doesn't pass key presses to a hook
   inside the app while the app is in front); it exits with the app, even after
   a crash.
+- **Keyboard language:** with "Kid can switch keyboard language" ticked (the
+  default), Alt+Shift, Win+Space and Ctrl+Shift switch to the next installed
+  language in Kid Mode; untick it to keep the language fixed. On Linux only
+  switch keys set up in X itself (e.g. `grp:alt_shift_toggle`) work during the
+  lock; GNOME's Super+Space does not.
 - **Linux (X11):** all keys and the pointer are grabbed by the app. Ctrl+Alt+F-keys
   (text consoles) still work.
 - **Linux (Wayland):** best effort; the app shows a warning. Start it with
@@ -80,12 +85,22 @@ src-tauri/src/
 
 ## Fonts
 
-48 fonts are bundled (all SIL Open Font License 1.1; licence texts in
-`src/fonts/licenses/`). Grown-ups pick them in the app: **Fonts → Choose…** sets
-the Normal-mode font and which fonts Funky/Animated modes use. Defaults: Didact
-Gothic for Normal; Caveat, Chewy, Bungee, Pacifico, Press Start 2P, Bangers,
-Amatic SC, Oi, Mynerve and Luckiest Guy for Funky. Greek letters only use fonts
-that have Greek (17 of the 48).
+73 fonts are bundled (all SIL Open Font License 1.1; licence texts in
+`src/fonts/licenses/`), covering left-to-right alphabets: Latin (Western,
+Nordic, Central European, Baltic, Turkish, Romanian, Vietnamese), Greek,
+Cyrillic, Georgian, Armenian and Ethiopic. Right-to-left scripts and scripts
+whose letters join or stack (Arabic, Hebrew, Indic, Thai) and Chinese/Japanese/
+Korean aren't supported.
+
+Grown-ups pick fonts in the app: **Fonts → Choose…** sets the Normal-mode font
+and which fonts Funky/Animated modes use. Each card shows boxes for the
+languages the font can write, and the chips above the grid filter by language.
+"Thick fonts" / "Thin fonts" tick boxes keep Funky from mixing very heavy and
+very light fonts (the app sorts fonts by measuring their stroke width).
+Defaults: Didact Gothic for Normal; Caveat, Chewy, Bungee, Pacifico, Press
+Start 2P, Bangers, Amatic SC, Oi, Mynerve and Luckiest Guy for Funky. Funky
+only gives a letter a font that can draw it; letters no picked font covers use
+the Normal font, then Noto Sans (Georgian, Armenian, Ethiopic versions too).
 
 To add a font: `npm i -D @fontsource/<name>` then `npm run fonts` (bundles every
 installed `@fontsource` package and regenerates `src/fonts/fonts.js`).

@@ -39,6 +39,9 @@ static MODS: AtomicU8 = AtomicU8::new(0);
 /// Whether the current Right Alt press was swallowed (so its release is too).
 static RALT_SWALLOWED: AtomicBool = AtomicBool::new(false);
 static COMBO: OnceLock<Option<NativeCombo>> = OnceLock::new();
+/// Whether the kid may switch keyboard language (Alt+Shift, Win+Space, Ctrl+Shift).
+static ALLOW_LAYOUT: AtomicBool = AtomicBool::new(false);
+static SPACE_DOWN: AtomicBool = AtomicBool::new(false);
 
 const M_CTRL: u8 = 1;
 const M_SHIFT: u8 = 2;
@@ -51,7 +54,7 @@ struct NativeCombo {
     vk: u16,
 }
 
-pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo) -> LockReport {
+pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo, allow_layout: bool) -> LockReport {
     let mut notes = crate::lock::platform_notes("windows");
 
     let mods = (if combo.ctrl { M_CTRL } else { 0 })
@@ -80,7 +83,7 @@ pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo) -> LockRep
         debug_log("hook skipped (W4K_SKIP)");
         true
     } else {
-        match start_helper(app, mods, vk) {
+        match start_helper(app, mods, vk, allow_layout) {
             Ok(()) => true,
             Err(e) => {
                 debug_log(&format!("helper failed: {e}"));
@@ -140,12 +143,12 @@ pub fn release(_app: &AppHandle) {
 }
 
 /// Starts the hook helper and waits until it reports that the hook is on.
-fn start_helper(app: &AppHandle, mods: u8, vk: u16) -> Result<(), String> {
+fn start_helper(app: &AppHandle, mods: u8, vk: u16, allow_layout: bool) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut child = Command::new(exe)
-        .args(["--kid-hook", &mods.to_string(), &vk.to_string()])
+        .args(["--kid-hook", &mods.to_string(), &vk.to_string(), if allow_layout { "1" } else { "0" }])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -250,11 +253,13 @@ pub fn debug_log(msg: &str) {
     }
 }
 
-/// Entry point of the helper process: `words4kids --kid-hook <mods> <vk>`.
+/// Entry point of the helper process:
+/// `words4kids --kid-hook <mods> <vk> <allow language switch: 0|1>`.
 /// Returns when the app closes our stdin.
 pub fn helper_main(args: &[String]) {
     let mods: u8 = args.first().and_then(|a| a.parse().ok()).unwrap_or(0);
     let vk: u16 = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(0);
+    ALLOW_LAYOUT.store(args.get(2).map(String::as_str) == Some("1"), Ordering::SeqCst);
     let _ = COMBO.set((vk != 0).then_some(NativeCombo { mods, vk }));
     ACTIVE.store(true, Ordering::SeqCst);
     unsafe {
@@ -400,6 +405,26 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
             }
         }
 
+        // Keyboard language: Alt and Win are swallowed, so Windows never sees
+        // Alt+Shift or Win+Space; switch for the kid ourselves. (Ctrl+Shift
+        // is simply let through, see should_block.)
+        let allow_layout = ALLOW_LAYOUT.load(Ordering::Relaxed);
+        if allow_layout && down {
+            let ctrl = mods_before & M_CTRL != 0;
+            let fresh = |b: u8| tracked & b == 0; // not an auto-repeat
+            let alt_shift = !ctrl
+                && ((bit == M_SHIFT && fresh(M_SHIFT) && mods_before & M_ALT != 0)
+                    || (bit == M_ALT && fresh(M_ALT) && mods_before & M_SHIFT != 0));
+            let win_space = vk == VK_SPACE && mods_before & M_WIN != 0 && !SPACE_DOWN.load(Ordering::Relaxed);
+            if alt_shift || win_space {
+                debug_log("switch keyboard language");
+                std::thread::spawn(|| switch_layout());
+            }
+        }
+        if vk == VK_SPACE {
+            SPACE_DOWN.store(down, Ordering::Relaxed);
+        }
+
         let block = match vk {
             // Left Alt: swallowed both ways. On its own it opens the window
             // menu; with other keys it makes Alt+Tab, Alt+F4, … Our own
@@ -422,7 +447,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
             VK_LCONTROL if kb.scanCode & 0x200 != 0 => false,
             _ => {
                 let is_plain_mod = bit == M_CTRL || bit == M_SHIFT;
-                should_block(vk, mods_before) && (down || !is_plain_mod)
+                should_block(vk, mods_before, allow_layout) && (down || !is_plain_mod)
             }
         };
         debug_log(&format!(
@@ -455,8 +480,38 @@ unsafe fn live_mods(flags: u32) -> u8 {
     m
 }
 
+/// Moves the focused window to the next keyboard language, like Alt+Shift.
+fn switch_layout() {
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.is_null() {
+            return;
+        }
+        // The web page's own window (inside the web engine) has the focus,
+        // and the language belongs to its thread.
+        let mut gti: GUITHREADINFO = std::mem::zeroed();
+        gti.cbSize = std::mem::size_of::<GUITHREADINFO>() as u32;
+        let fg_tid = GetWindowThreadProcessId(fg, null_mut());
+        let target = if GetGUIThreadInfo(fg_tid, &mut gti) != 0 && !gti.hwndFocus.is_null() {
+            gti.hwndFocus
+        } else {
+            fg
+        };
+        let current = GetKeyboardLayout(GetWindowThreadProcessId(target, null_mut()));
+        let mut list = [null_mut(); 32];
+        let n = GetKeyboardLayoutList(list.len() as i32, list.as_mut_ptr()).max(0) as usize;
+        if n < 2 {
+            return;
+        }
+        let i = list[..n].iter().position(|&h| h == current).unwrap_or(0);
+        let next = list[(i + 1) % n];
+        PostMessageW(target, WM_INPUTLANGCHANGEREQUEST, 0, next as LPARAM);
+        debug_log(&format!("language {current:?} -> {next:?}"));
+    }
+}
+
 /// Keys that would leave the app, open system UI or switch layout.
-fn should_block(vk: u16, mods: u8) -> bool {
+fn should_block(vk: u16, mods: u8, allow_layout: bool) -> bool {
     let ctrl = mods & M_CTRL != 0;
     let shift = mods & M_SHIFT != 0;
     let alt = mods & M_ALT != 0;
@@ -469,10 +524,11 @@ fn should_block(vk: u16, mods: u8) -> bool {
         VK_ESCAPE if alt || ctrl => true,
         VK_F4 if alt => true,
         VK_SPACE if alt && !ctrl => true,
-        // Layout switching with Ctrl+Shift (Alt+Shift can't happen: Alt is
-        // swallowed). With AltGr (Ctrl+Alt) Shift must pass for capitals.
-        VK_LSHIFT | VK_RSHIFT | VK_SHIFT if ctrl && !alt => true,
-        VK_LCONTROL | VK_RCONTROL | VK_CONTROL if shift => true,
+        // Layout switching with Ctrl+Shift, unless the parent allows it
+        // (Alt+Shift can't happen: Alt is swallowed). With AltGr (Ctrl+Alt)
+        // Shift must pass for capitals.
+        VK_LSHIFT | VK_RSHIFT | VK_SHIFT if ctrl && !alt && !allow_layout => true,
+        VK_LCONTROL | VK_RCONTROL | VK_CONTROL if shift && !allow_layout => true,
         // F10 opens the window menu, like Alt.
         VK_F10 => true,
         // Sleep, browser, media and app-launch keys.

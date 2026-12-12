@@ -16,14 +16,14 @@ use tauri::{AppHandle, WebviewWindow};
 
 /// Locks keyboard and mouse to the window. Fullscreen and always-on-top
 /// are already set by the caller.
-pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo) -> LockReport {
+pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo, allow_layout: bool) -> LockReport {
     #[cfg(windows)]
-    return win::engage(app, window, combo);
+    return win::engage(app, window, combo, allow_layout);
     #[cfg(target_os = "linux")]
-    return lin::engage(app, window, combo);
+    return lin::engage(app, window, combo, allow_layout);
     #[cfg(not(any(windows, target_os = "linux")))]
     {
-        let _ = (app, window, combo);
+        let _ = (app, window, combo, allow_layout);
         LockReport {
             level: "partial",
             notes: vec!["Only fullscreen is available on this system.".into()],

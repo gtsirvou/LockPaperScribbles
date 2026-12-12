@@ -41,13 +41,22 @@ const PALETTE = [
   '#00897b', '#2e7d32', '#ef6c00', '#f4511e', '#6d4c41', '#00838f',
 ];
 
-// All bundled OFL fonts, from src/fonts/fonts.js: [{ family, greek }].
+// All bundled OFL fonts and the language groups, from src/fonts/fonts.js:
+// FONTS = [{ family, langs: [lang id], ranges: [[from, to] code points] }].
 const FONTS = window.W4K_FONTS || [];
-const hasFont = family => FONTS.some(f => f.family === family);
+const LANGS = window.W4K_LANGS || [];
+const fontByName = new Map(FONTS.map(f => [f.family, f]));
+const hasFont = family => fontByName.has(family);
+const fontCovers = (f, cp) => f.ranges.some(([a, b]) => cp >= a && cp <= b);
+// After the chosen font, letters it can't draw come from these.
+const FALLBACK_FONTS = '"Noto Sans", "Noto Sans Georgian", "Noto Sans Armenian", ' +
+  '"Noto Sans Ethiopic", "Segoe UI", sans-serif';
 const DEFAULT_FONTS = {
   normal: 'Didact Gothic',
   funky: ['Caveat', 'Chewy', 'Bungee', 'Pacifico', 'Press Start 2P',
           'Bangers', 'Amatic SC', 'Oi', 'Mynerve', 'Luckiest Guy'],
+  useThick: true,   // Funky may pick thick fonts
+  useThin: true,    // … and thin ones
 };
 
 const MODES = ['normal', 'colorful', 'funky', 'animated'];
@@ -61,6 +70,7 @@ const DEFAULT_SETTINGS = {
   enabled: { normal: true, colorful: true, funky: true, animated: true },
   mode: 'normal',
   fonts: DEFAULT_FONTS,
+  allowLayout: true,   // kid may switch keyboard language in Kid Mode
 };
 
 // ---------- State ----------
@@ -89,22 +99,28 @@ function pickOther(n, last) {
   return i;
 }
 
-function scriptOf(ch) {
+/** Whether Funky may use this font, given the thick/thin tick boxes. */
+function weightAllowed(family) {
+  const w = FONT_WEIGHT.get(family);
+  if (w === 'thick') return settings.fonts.useThick !== false;
+  if (w === 'thin') return settings.fonts.useThin !== false;
+  return true;
+}
+
+/** Picked fonts Funky can use for this character. */
+function funkyPool(ch) {
   const cp = ch.codePointAt(0);
-  if (cp <= 0x024f || (cp >= 0x1e00 && cp <= 0x1eff)) return 'latin';
-  if ((cp >= 0x0370 && cp <= 0x03ff) || (cp >= 0x1f00 && cp <= 0x1fff)) return 'greek';
-  return 'other';
+  return settings.fonts.funky
+    .map(name => fontByName.get(name))
+    .filter(f => f && weightAllowed(f.family) && fontCovers(f, cp))
+    .map(f => f.family);
 }
 
 /** The family name of a font that can draw `ch` (not the same as `last`),
  *  or undefined to use the normal font. Saved by name, so changing the
  *  font list never scrambles saved pages. */
 function pickFont(ch, last) {
-  const script = scriptOf(ch);
-  const ok = FONTS
-    .filter(f => settings.fonts.funky.includes(f.family))
-    .filter(f => script === 'latin' || (script === 'greek' && f.greek))
-    .map(f => f.family);
+  const ok = funkyPool(ch);
   if (!ok.length) return undefined;
   const others = ok.filter(f => f !== last);
   return pick(others.length ? others : ok);
@@ -214,7 +230,18 @@ function renderAll() {
   scrollToCaret();
 }
 
+const MARK = /^\p{M}+$/u;
+
 function typeChar(c) {
+  // A combining mark (an accent typed after its letter) joins that letter,
+  // so it is drawn on it and goes away with it on Backspace.
+  const prev = letters[letters.length - 1];
+  if (MARK.test(c) && prev && prev.c !== ' ' && prev.c !== '\n') {
+    prev.c += c;
+    els[els.length - 1].textContent = prev.c;
+    scheduleSave();
+    return;
+  }
   if (letters.length >= MAX_LETTERS) return;
   const L = makeLetter(c);
   letters.push(L);
@@ -278,6 +305,8 @@ async function loadState() {
       settings.fonts = {
         normal: hasFont(f.normal) ? f.normal : DEFAULT_FONTS.normal,
         funky: Array.isArray(f.funky) ? f.funky.filter(hasFont) : [...DEFAULT_FONTS.funky],
+        useThick: f.useThick !== false,
+        useThin: f.useThin !== false,
       };
       if (!settings.fonts.funky.length) settings.fonts.funky = [...DEFAULT_FONTS.funky];
     }
@@ -394,16 +423,58 @@ function onRecordKey(e) {
 
 // ---------- Fonts (parent mode picker) ----------
 let fontPanelOpen = false;
+const langFilter = new Set();     // language ids ticked above the grid
+
+// Thick or thin, measured from how much ink each font puts on the page
+// (see classifyFonts). Fonts not measured yet count as regular.
+const FONT_WEIGHT = new Map();    // family -> 'thick' | 'thin' | 'regular'
+const FONT_INK = new Map();       // family -> stroke width (share of font size)
+const THICK_STROKE = 0.135;
+const THIN_STROKE = 0.066;
+
+/** Draws a sample in each font and measures its typical stroke width: the
+ *  median length of the ink runs along each pixel row. */
+async function classifyFonts() {
+  const sample = 'HOxamnoegd';
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1700;
+  canvas.height = 260;
+  const { width: W, height: H } = canvas;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  for (const f of FONTS) {
+    await document.fonts.load(`${size}px "${f.family}"`, sample).catch(() => {});
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = `${size}px "${f.family}"`;
+    ctx.fillStyle = '#000';
+    ctx.fillText(sample, 20, 190);
+    const data = ctx.getImageData(0, 0, W, H).data;
+    const runs = [];
+    for (let y = 0; y < H; y++) {
+      let run = 0;
+      for (let x = 0; x < W; x++) {
+        if (data[(y * W + x) * 4 + 3] > 128) run++;
+        else if (run) { runs.push(run); run = 0; }
+      }
+      if (run) runs.push(run);
+    }
+    runs.sort((a, b) => a - b);
+    const stroke = (runs[runs.length >> 1] || 0) / size;
+    FONT_INK.set(f.family, +stroke.toFixed(3));
+    FONT_WEIGHT.set(f.family, stroke >= THICK_STROKE ? 'thick' : stroke <= THIN_STROKE ? 'thin' : 'regular');
+  }
+}
 
 function applyNormalFont() {
   document.documentElement.style.setProperty(
-    '--normal-font', `"${settings.fonts.normal}", "Segoe UI", "Noto Sans", sans-serif`);
+    '--normal-font', `"${settings.fonts.normal}", ${FALLBACK_FONTS}`);
 }
 
 function fontSummaryText() {
-  const funky = FONTS.filter(f => settings.fonts.funky.includes(f.family));
-  const greek = funky.filter(f => f.greek).length;
-  return `Normal: ${settings.fonts.normal} · Funky: ${funky.length} fonts (${greek} with Greek)`;
+  const picked = settings.fonts.funky.filter(hasFont);
+  const used = picked.filter(weightAllowed).length;
+  const left = used < picked.length ? ` (${used} in use)` : '';
+  return `Normal: ${settings.fonts.normal} · Funky: ${picked.length} fonts${left}`;
 }
 
 function updateFontSummaries() {
@@ -411,15 +482,50 @@ function updateFontSummaries() {
   $('font-panel-summary').textContent = fontSummaryText();
 }
 
+function renderLangFilters() {
+  const box = $('lang-filters');
+  box.innerHTML = '';
+  for (const lang of LANGS) {
+    const chip = document.createElement('span');
+    chip.className = 'chip' + (langFilter.has(lang.id) ? ' on' : '');
+    const count = document.createElement('span');
+    count.className = 'count';
+    count.textContent = FONTS.filter(f => f.langs.includes(lang.id)).length;
+    chip.append(lang.name, count);
+    chip.title = lang.sample;
+    chip.addEventListener('click', () => {
+      if (langFilter.has(lang.id)) langFilter.delete(lang.id);
+      else langFilter.add(lang.id);
+      renderLangFilters();
+      renderFontGrid();
+    });
+    box.appendChild(chip);
+  }
+}
+
+/** Second sample line: the ticked languages, else the font's own
+ *  non-Latin alphabets, else accented Latin letters. */
+function secondSample(f) {
+  const short = id => [...LANGS.find(l => l.id === id).sample].slice(0, 8).join('');
+  let ids = [...langFilter];
+  if (!ids.length) {
+    ids = f.langs.filter(id => ['greek', 'cyrillic', 'georgian', 'armenian', 'ethiopic', 'vietnamese'].includes(id)).slice(0, 2);
+  }
+  if (!ids.length) return 'Åø Ää Ąę Łł Şğ Ññ';
+  return ids.map(short).join(' · ');
+}
+
 function renderFontGrid() {
   const grid = $('font-grid');
-  const greekOnly = $('font-greek-only').checked;
   grid.innerHTML = '';
   for (const f of FONTS) {
-    if (greekOnly && !f.greek) continue;
+    if ([...langFilter].some(id => !f.langs.includes(id))) continue;
     const on = settings.fonts.funky.includes(f.family);
+    const weight = FONT_WEIGHT.get(f.family) || 'regular';
+    const unused = on && !weightAllowed(f.family);
     const card = document.createElement('div');
-    card.className = 'font-card' + (on ? ' on' : '') + (settings.fonts.normal === f.family ? ' normal' : '');
+    card.className = 'font-card' + (on ? ' on' : '') + (unused ? ' unused' : '') +
+      (settings.fonts.normal === f.family ? ' normal' : '');
 
     const top = document.createElement('div');
     top.className = 'top';
@@ -430,9 +536,14 @@ function renderFontGrid() {
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = f.family;
-    const tag = document.createElement('span');
-    tag.className = 'tag' + (f.greek ? ' greek' : '');
-    tag.textContent = f.greek ? 'Greek ✓' : 'Latin only';
+    top.append(cb, name);
+    if (weight !== 'regular') {
+      const tag = document.createElement('span');
+      tag.className = `tag ${weight}`;
+      tag.textContent = weight === 'thick' ? 'Thick' : 'Thin';
+      tag.title = `stroke ${FONT_INK.get(f.family)}`;
+      top.append(tag);
+    }
     const spacer = document.createElement('span');
     spacer.className = 'spacer';
     const normalLabel = document.createElement('label');
@@ -443,22 +554,33 @@ function renderFontGrid() {
     radio.tabIndex = -1;
     radio.checked = settings.fonts.normal === f.family;
     normalLabel.append(radio, ' Normal');
-    top.append(cb, name, tag, spacer, normalLabel);
+    top.append(spacer, normalLabel);
 
     const s1 = document.createElement('div');
     s1.className = 's1';
     s1.textContent = 'Aa Bb Gg 123 ?!';
     const s2 = document.createElement('div');
     s2.className = 's2';
-    const latin = document.createElement('span');
-    latin.textContent = 'hello kids · ';
-    const greekSample = document.createElement('span');
-    greekSample.textContent = 'Γειά σου αβγδ';
-    if (!f.greek) greekSample.className = 'fallback';
-    s2.append(latin, greekSample);
+    s2.textContent = secondSample(f);
     for (const el of [s1, s2]) el.style.fontFamily = `"${f.family}", var(--normal-font)`;
 
-    card.append(top, s1, s2);
+    const langs = document.createElement('div');
+    langs.className = 'langs';
+    for (const lang of LANGS) {
+      const box = document.createElement('span');
+      const yes = f.langs.includes(lang.id);
+      box.className = 'lang' + (yes ? ' yes' : '');
+      box.textContent = (yes ? '✓ ' : '') + lang.name;
+      langs.appendChild(box);
+    }
+
+    card.append(top, s1, s2, langs);
+    if (unused) {
+      const why = document.createElement('div');
+      why.className = 'why';
+      why.textContent = `Not used now: ${weight} fonts are switched off`;
+      card.appendChild(why);
+    }
 
     normalLabel.addEventListener('click', e => {
       e.stopPropagation();
@@ -479,6 +601,11 @@ function renderFontGrid() {
     });
     grid.appendChild(card);
   }
+  if (!grid.children.length) {
+    const p = document.createElement('p');
+    p.textContent = 'No font supports all the ticked languages together.';
+    grid.appendChild(p);
+  }
 }
 
 function fontsChanged() {
@@ -490,6 +617,9 @@ function fontsChanged() {
 function openFontPanel() {
   fontPanelOpen = true;
   $('font-panel').hidden = false;
+  $('use-thick').checked = settings.fonts.useThick !== false;
+  $('use-thin').checked = settings.fonts.useThin !== false;
+  renderLangFilters();
   renderFontGrid();
   updateFontSummaries();
 }
@@ -551,7 +681,7 @@ async function startKidMode() {
   document.activeElement?.blur();
   const keyLock = engageKeyLock();   // must start while the click still counts
   try {
-    const report = await invoke('lock_kid', { combo: settings.combo });
+    const report = await invoke('lock_kid', { combo: settings.combo, allowLayout: settings.allowLayout });
     setKid(true);
     renderNotes(report?.notes || [], report?.level !== 'full');
   } catch (err) {
@@ -632,11 +762,22 @@ $('combo-change').addEventListener('click', startRecording);
 $('recorder-cancel').addEventListener('click', stopRecording);
 $('fonts-open').addEventListener('click', openFontPanel);
 $('font-done').addEventListener('click', closeFontPanel);
-$('font-greek-only').addEventListener('change', renderFontGrid);
+for (const [id, key] of [['use-thick', 'useThick'], ['use-thin', 'useThin']]) {
+  $(id).addEventListener('change', e => {
+    settings.fonts[key] = e.target.checked;
+    fontsChanged();
+  });
+}
 $('font-reset').addEventListener('click', () => {
   settings.fonts = structuredClone(DEFAULT_FONTS);
+  $('use-thick').checked = $('use-thin').checked = true;
   applyNormalFont();
   fontsChanged();
+});
+
+$('allow-layout').addEventListener('change', e => {
+  settings.allowLayout = e.target.checked;
+  scheduleSave();
 });
 
 const sizeInput = $('size');
@@ -676,6 +817,7 @@ listen('lock-note', ev => {
   renderNotes(platformNotes.notes || [], platformNotes.session === 'wayland');
   document.documentElement.style.setProperty('--size', `${settings.size}px`);
   sizeInput.value = settings.size;
+  $('allow-layout').checked = settings.allowLayout !== false;
   $('combo-text').textContent = comboText(settings.combo);
   applyNormalFont();
   updateFontSummaries();
@@ -684,5 +826,7 @@ listen('lock-note', ev => {
   // Draw the page once the fonts are in, so letters don't jump.
   await document.fonts.ready.catch(() => {});
   renderAll();
+  await classifyFonts();
+  updateFontSummaries();
   if (platformNotes.autolock) startKidMode(); // testing aid (W4K_AUTOLOCK)
 })();

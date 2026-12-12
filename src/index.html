@@ -23,6 +23,11 @@
       <input id="size" type="range" min="40" max="180" step="4" />
     </div>
 
+    <div class="group">
+      <label title="In Kid Mode: Alt+Shift, Win+Space or Ctrl+Shift switch the keyboard language">
+        <input type="checkbox" id="allow-layout" /> Kid can switch keyboard language</label>
+    </div>
+
     <div class="group" id="mode-toggles">
       <span class="label">Modes</span>
     </div>
@@ -66,13 +71,21 @@
       <div class="font-head">
         <h2>Fonts</h2>
         <span id="font-panel-summary"></span>
-        <label><input type="checkbox" id="font-greek-only" /> Only fonts with Greek</label>
+        <span class="weights" title="Thick and thin fonts are harder to read when mixed">
+          Funky uses:
+          <label><input type="checkbox" id="use-thick" /> Thick fonts</label>
+          <label><input type="checkbox" id="use-thin" /> Thin fonts</label>
+        </span>
         <span class="spacer"></span>
         <button id="font-reset" class="small" tabindex="-1">Reset</button>
         <button id="font-done" class="start-kid done" tabindex="-1">Done</button>
       </div>
+      <div class="font-filters">
+        <span class="label">Show only fonts for:</span>
+        <span id="lang-filters"></span>
+      </div>
       <p class="font-help">Click a card to use it in <b>Funky</b> and <b>Animated</b> modes. Pick <b>Normal</b> on one card for plain writing.
-        Greek letters only use fonts marked “Greek ✓”; a font without Greek shows its Greek sample in grey.</p>
+        The boxes on each card show which languages it can write; letters a font can't draw use another picked font that can.</p>
       <div id="font-grid"></div>
     </div>
   </div>

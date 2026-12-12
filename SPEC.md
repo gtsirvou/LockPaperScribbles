@@ -15,8 +15,8 @@ on the computer. Only a secret key combination gets back out.
 ## Kid Mode lock
 - Fullscreen, always on top, window cannot be closed.
 - **Windows:** low-level keyboard hook blocks Win keys, Alt+Tab, Alt+Esc, Alt+F4,
-  Alt+Space, Ctrl+Esc, Ctrl+Shift+Esc, the menu key, media/browser/launch keys and
-  the layout-switch shortcuts. The mouse is clipped to the window.
+  Alt+Space, Ctrl+Esc, Ctrl+Shift+Esc, the menu key and media/browser/launch
+  keys; it runs in a helper process. The mouse is clipped to the window.
   Ctrl+Alt+Del and Win+L can't be blocked (Windows reserves them).
 - **Linux X11:** keyboard and pointer are grabbed by the window (pointer confined).
 - **Linux Wayland:** best effort (fullscreen + keep above + grab attempt);
@@ -25,12 +25,16 @@ on the computer. Only a secret key combination gets back out.
   (at least two of Ctrl/Shift/Alt plus a key). No PIN, no backdoor: if the combo
   is forgotten, Ctrl+Alt+Del / a text console is the way out. If the app dies,
   the OS drops the hook and grabs automatically.
-- Keyboard layout is fixed while locked (layout switching is blocked).
+- Keyboard language: the kid may switch it (Alt+Shift, Win+Space, Ctrl+Shift)
+  unless the parent unticks "Kid can switch keyboard language".
 
 ## Writing page
 - Big letters on a page that wraps and scrolls; letter size set by the parent.
 - Kid keys: printable characters (any OS layout, dead keys and AltGr included),
   Enter (new line), Backspace. Everything else is ignored. Cursor always at end.
+- Left-to-right alphabets only: Latin (incl. Nordic, Central European, Baltic,
+  Turkish, Romanian, Vietnamese), Greek, Cyrillic, Georgian, Armenian, Ethiopic.
+  A combining mark joins the letter before it.
 
 ## Writing modes
 Chosen with big toolbar buttons (clickable in Kid Mode). A mode change applies to
@@ -45,8 +49,11 @@ letters typed from then on; each letter keeps its own style.
 ## Parent mode
 - App starts here; big **Start Kid Mode** button.
 - Change exit combo, letter size slider, enable/disable modes, new (clear) page.
-- Font picker: 48 bundled OFL fonts; choose the Normal font and the set used by
-  Funky/Animated (at least one). Greek letters only use fonts that cover Greek.
+- Font picker: 73 bundled OFL fonts; choose the Normal font and the set used by
+  Funky/Animated (at least one). Each card shows a box per language group it
+  supports; chips filter by language. Thick/Thin tick boxes (measured stroke
+  width) limit which picked fonts Funky uses. A letter only gets a font that
+  can draw it; otherwise Normal font, then Noto fallbacks.
 - Page and styles autosave and come back on next launch.
 
 ## Not in v0.1

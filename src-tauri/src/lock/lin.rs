@@ -17,7 +17,10 @@ use tauri::{AppHandle, Emitter, WebviewWindow};
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static WARNED: AtomicBool = AtomicBool::new(false);
 
-pub fn engage(app: &AppHandle, window: &WebviewWindow, _combo: &Combo) -> LockReport {
+/// `_allow_layout`: language switching is up to the desktop here. Switch keys
+/// set up in X itself (XKB options such as grp:alt_shift_toggle) still work
+/// during the grab; desktop shortcuts like GNOME's Super+Space do not.
+pub fn engage(app: &AppHandle, window: &WebviewWindow, _combo: &Combo, _allow_layout: bool) -> LockReport {
     let session = crate::lock::session_kind();
     let notes = crate::lock::platform_notes(&session);
     ACTIVE.store(true, Ordering::SeqCst);
