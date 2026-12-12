@@ -1,0 +1,526 @@
+//! Windows lock: a low-level keyboard hook swallows the system shortcuts that
+//! would leave the app, and ClipCursor keeps the mouse inside the window.
+//! The hook also watches for the parent's exit combination, so it works even
+//! if the web view has lost keyboard focus.
+//!
+//! The hook runs in a small helper process (this same exe, started with
+//! `--kid-hook`): while the app's own window is in front, Windows does not
+//! pass key presses to a hook inside the app's process. The helper prints
+//! "unlock" when it sees the exit combination, and quits when the app closes
+//! its stdin, which also happens if the app crashes. Windows removes the hook
+//! when the helper exits, so the keyboard can never stay locked.
+
+use crate::{Combo, LockReport};
+use std::io::{BufRead, Write};
+use std::process::{Child, Command, Stdio};
+use std::ptr::null_mut;
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU8, Ordering};
+use std::sync::{Mutex, OnceLock};
+use tauri::{AppHandle, WebviewWindow};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+// ---------- Shared ----------
+static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// The thread to post WM_QUIT to: the hook thread in the helper, the
+/// foreground-watch thread in the app.
+static THREAD_ID: AtomicU32 = AtomicU32::new(0);
+
+// ---------- App side ----------
+static HWND_VAL: AtomicIsize = AtomicIsize::new(0);
+static HELPER: Mutex<Option<Child>> = Mutex::new(None);
+static ENFORCER: Mutex<Option<std::thread::Thread>> = Mutex::new(None);
+
+// ---------- Helper side ----------
+static MODS: AtomicU8 = AtomicU8::new(0);
+/// Whether the current Right Alt press was swallowed (so its release is too).
+static RALT_SWALLOWED: AtomicBool = AtomicBool::new(false);
+static COMBO: OnceLock<Option<NativeCombo>> = OnceLock::new();
+
+const M_CTRL: u8 = 1;
+const M_SHIFT: u8 = 2;
+const M_ALT: u8 = 4;
+const M_WIN: u8 = 8;
+
+#[derive(Clone, Copy)]
+struct NativeCombo {
+    mods: u8,
+    vk: u16,
+}
+
+pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo) -> LockReport {
+    let mut notes = crate::lock::platform_notes("windows");
+
+    let mods = (if combo.ctrl { M_CTRL } else { 0 })
+        | (if combo.shift { M_SHIFT } else { 0 })
+        | (if combo.alt { M_ALT } else { 0 });
+    let vk = code_to_vk(&combo.code).unwrap_or(0);
+    if vk == 0 {
+        // The web page still sees the combo while it has focus.
+        notes.push(format!("Exit key {} is only seen while the app has focus.", combo.code));
+    }
+
+    let hwnd = match window.hwnd() {
+        Ok(h) => h.0 as isize,
+        Err(e) => {
+            notes.push(format!("Could not find the window handle ({e}); mouse is not confined."));
+            0
+        }
+    };
+    HWND_VAL.store(hwnd, Ordering::SeqCst);
+
+    if ACTIVE.swap(true, Ordering::SeqCst) {
+        return LockReport { level: "full", notes };
+    }
+
+    let hooked = if crate::skipped("hook") {
+        debug_log("hook skipped (W4K_SKIP)");
+        true
+    } else {
+        match start_helper(app, mods, vk) {
+            Ok(()) => true,
+            Err(e) => {
+                debug_log(&format!("helper failed: {e}"));
+                false
+            }
+        }
+    };
+
+    // Window/mouse enforcement runs on its own thread. It wakes at once when
+    // another window comes to the front (see on_foreground), and otherwise
+    // checks 4 times a second.
+    let skip_enforce = crate::skipped("enforce");
+    let enforcer = std::thread::spawn(move || unsafe {
+        while ACTIVE.load(Ordering::SeqCst) {
+            if !skip_enforce {
+                enforce();
+            }
+            std::thread::park_timeout(std::time::Duration::from_millis(250));
+        }
+        ClipCursor(std::ptr::null());
+    });
+    *ENFORCER.lock().unwrap() = Some(enforcer.thread().clone());
+    std::thread::spawn(|| unsafe { watch_foreground() });
+
+    if !hooked {
+        notes.push("The keyboard guard could not start; system shortcuts are not blocked.".into());
+        return LockReport { level: "partial", notes };
+    }
+    LockReport { level: "full", notes }
+}
+
+pub fn release(_app: &AppHandle) {
+    if ACTIVE.swap(false, Ordering::SeqCst) {
+        if let Some(mut child) = HELPER.lock().unwrap().take() {
+            // Closing its stdin tells the helper to quit; make sure it does.
+            drop(child.stdin.take());
+            for _ in 0..50 {
+                if matches!(child.try_wait(), Ok(Some(_))) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        let tid = THREAD_ID.swap(0, Ordering::SeqCst);
+        unsafe {
+            if tid != 0 {
+                PostThreadMessageW(tid, WM_QUIT, 0, 0);
+            }
+            ClipCursor(std::ptr::null());
+        }
+        if let Some(t) = ENFORCER.lock().unwrap().take() {
+            t.unpark();
+        }
+    }
+}
+
+/// Starts the hook helper and waits until it reports that the hook is on.
+fn start_helper(app: &AppHandle, mods: u8, vk: u16) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut child = Command::new(exe)
+        .args(["--kid-hook", &mods.to_string(), &vk.to_string()])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let stdout = child.stdout.take().ok_or("no stdout")?;
+    let (tx, rx) = std::sync::mpsc::channel::<bool>();
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let mut tx = Some(tx);
+        for line in std::io::BufReader::new(stdout).lines() {
+            let Ok(line) = line else { break };
+            match line.trim() {
+                "ready" => {
+                    if let Some(tx) = tx.take() {
+                        let _ = tx.send(true);
+                    }
+                }
+                "unlock" => crate::unlock(&app),
+                _ => {}
+            }
+        }
+        // The helper is gone; if it never got ready, say so.
+        if let Some(tx) = tx.take() {
+            let _ = tx.send(false);
+        }
+    });
+    *HELPER.lock().unwrap() = Some(child);
+    match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+        Ok(true) => Ok(()),
+        _ => Err("the keyboard helper did not start".into()),
+    }
+}
+
+/// Windows calls this whenever any window comes to the front; it only wakes
+/// the enforcer thread.
+unsafe extern "system" fn on_foreground(
+    _hook: windows_sys::Win32::UI::Accessibility::HWINEVENTHOOK,
+    _event: u32,
+    _hwnd: HWND,
+    _object: i32,
+    _child: i32,
+    _thread: u32,
+    _time: u32,
+) {
+    if let Ok(t) = ENFORCER.try_lock() {
+        if let Some(t) = t.as_ref() {
+            t.unpark();
+        }
+    }
+}
+
+unsafe fn watch_foreground() {
+    use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent};
+    THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
+    let hook = SetWinEventHook(
+        EVENT_SYSTEM_FOREGROUND,
+        EVENT_SYSTEM_FOREGROUND,
+        null_mut(),
+        Some(on_foreground),
+        0,
+        0,
+        WINEVENT_OUTOFCONTEXT,
+    );
+    if ACTIVE.load(Ordering::SeqCst) {
+        let mut msg: MSG = std::mem::zeroed();
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+    if !hook.is_null() {
+        UnhookWinEvent(hook);
+    }
+}
+
+/// Set W4K_DEBUG=1 to log hook activity to %TEMP%\words4kids-debug.log.
+/// Lines go to a writer thread: the hook must never wait on file I/O, or
+/// Windows skips it and the key gets through.
+pub fn debug_log(msg: &str) {
+    static TX: OnceLock<Option<Mutex<std::sync::mpsc::Sender<String>>>> = OnceLock::new();
+    let tx = TX.get_or_init(|| {
+        std::env::var_os("W4K_DEBUG")?;
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        let who = if std::env::args().nth(1).as_deref() == Some("--kid-hook") { "helper" } else { "app" };
+        std::thread::spawn(move || {
+            let path = std::env::temp_dir().join("words4kids-debug.log");
+            for line in rx {
+                // Opened per line, as the app and the helper share the file.
+                if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+                    let _ = writeln!(f, "[{who}] {line}");
+                }
+            }
+        });
+        Some(Mutex::new(tx))
+    });
+    if let Some(tx) = tx {
+        if let Ok(tx) = tx.lock() {
+            let _ = tx.send(msg.to_string());
+        }
+    }
+}
+
+/// Entry point of the helper process: `words4kids --kid-hook <mods> <vk>`.
+/// Returns when the app closes our stdin.
+pub fn helper_main(args: &[String]) {
+    let mods: u8 = args.first().and_then(|a| a.parse().ok()).unwrap_or(0);
+    let vk: u16 = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(0);
+    let _ = COMBO.set((vk != 0).then_some(NativeCombo { mods, vk }));
+    ACTIVE.store(true, Ordering::SeqCst);
+    unsafe {
+        THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
+        let hmod = GetModuleHandleW(std::ptr::null());
+        let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), hmod, 0);
+        debug_log(&format!("hook installed: {}", !hook.is_null()));
+        if hook.is_null() {
+            return;
+        }
+        say("ready");
+
+        // Quit when the app closes our stdin (on unlock, or if it dies).
+        let tid = GetCurrentThreadId();
+        std::thread::spawn(move || {
+            let mut sink = String::new();
+            while std::io::stdin().read_line(&mut sink).map_or(false, |n| n > 0) {
+                sink.clear();
+            }
+            PostThreadMessageW(tid, WM_QUIT, 0, 0);
+        });
+
+        // This thread does nothing but answer the hook.
+        let mut msg: MSG = std::mem::zeroed();
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        UnhookWindowsHookEx(hook);
+        debug_log("hook removed");
+    }
+}
+
+/// Sends a line to the app.
+fn say(line: &str) {
+    let mut out = std::io::stdout();
+    let _ = writeln!(out, "{line}");
+    let _ = out.flush();
+}
+
+unsafe fn enforce() {
+    let hwnd = HWND_VAL.load(Ordering::SeqCst) as HWND;
+    if hwnd.is_null() {
+        return;
+    }
+    let mut rect: RECT = std::mem::zeroed();
+    if GetWindowRect(hwnd, &mut rect) != 0 && rect.right > rect.left && rect.bottom > rect.top {
+        ClipCursor(&rect);
+    }
+    let fg = GetForegroundWindow();
+    if fg != hwnd {
+        // Windows only lets the foreground thread hand over focus, so join
+        // its input queue for a moment, take focus, then detach.
+        use windows_sys::Win32::System::Threading::AttachThreadInput;
+        let fg_tid = if fg.is_null() { 0 } else { GetWindowThreadProcessId(fg, null_mut()) };
+        let me = GetCurrentThreadId();
+        let attached = fg_tid != 0 && fg_tid != me && AttachThreadInput(me, fg_tid, 1) != 0;
+        BringWindowToTop(hwnd);
+        SetForegroundWindow(hwnd);
+        if attached {
+            AttachThreadInput(me, fg_tid, 0);
+        }
+        let front = GetForegroundWindow() == hwnd;
+        let class = class_of(fg);
+        // Windows never hands focus back from the Start menu or search, so
+        // close them the way a person would: press Escape.
+        let closed = !front && class == "Windows.UI.Core.CoreWindow";
+        if closed {
+            press_escape();
+        }
+        debug_log(&format!(
+            "enforce: fg was {fg:?} ({class}), ours {hwnd:?} ({}), now front={front}{}",
+            class_of(hwnd),
+            if closed { ", sent Escape" } else { "" }
+        ));
+    }
+}
+
+/// Marks key events we send ourselves, so the hook lets them through.
+const OUR_INPUT: usize = 0x5734_4B21;
+
+unsafe fn press_escape() {
+    let key = |flags: u32| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT { wVk: VK_ESCAPE, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: OUR_INPUT },
+        },
+    };
+    let inputs = [key(0), key(KEYEVENTF_KEYUP)];
+    SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<INPUT>() as i32);
+}
+
+unsafe fn class_of(h: HWND) -> String {
+    if h.is_null() {
+        return "-".into();
+    }
+    let mut buf = [0u16; 128];
+    let n = GetClassNameW(h, buf.as_mut_ptr(), buf.len() as i32);
+    String::from_utf16_lossy(&buf[..n.max(0) as usize])
+}
+
+fn mod_bit(vk: u16) -> u8 {
+    match vk {
+        VK_LCONTROL | VK_RCONTROL | VK_CONTROL => M_CTRL,
+        VK_LSHIFT | VK_RSHIFT | VK_SHIFT => M_SHIFT,
+        VK_LMENU | VK_RMENU | VK_MENU => M_ALT,
+        VK_LWIN | VK_RWIN => M_WIN,
+        _ => 0,
+    }
+}
+
+unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 && ACTIVE.load(Ordering::Relaxed) {
+        let kb = &*(lparam as *const KBDLLHOOKSTRUCT);
+        let vk = kb.vkCode as u16;
+        let msg = wparam as u32;
+        let down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
+
+        // Keys we send ourselves (closing the Start menu) pass untouched.
+        if kb.dwExtraInfo == OUR_INPUT {
+            return CallNextHookEx(null_mut(), code, wparam, lparam);
+        }
+
+        // Track modifiers ourselves; keys we swallow never reach GetKeyState.
+        let bit = mod_bit(vk);
+        let tracked = MODS.load(Ordering::Relaxed);
+        if bit != 0 {
+            let m = if down { tracked | bit } else { tracked & !bit };
+            MODS.store(m, Ordering::Relaxed);
+        }
+        // In case a press ever slips past us, also ask Windows: the Alt flag
+        // on this event, and the live key state.
+        let mods_before = tracked | live_mods(kb.flags);
+
+        if down && bit == 0 {
+            if let Some(Some(c)) = COMBO.get() {
+                let held = mods_before & (M_CTRL | M_SHIFT | M_ALT);
+                if vk == c.vk && held == c.mods {
+                    debug_log("exit combination");
+                    std::thread::spawn(|| say("unlock"));
+                    return 1;
+                }
+            }
+        }
+
+        let block = match vk {
+            // Left Alt: swallowed both ways. On its own it opens the window
+            // menu; with other keys it makes Alt+Tab, Alt+F4, … Our own
+            // modifier tracking above still sees it for the exit combo.
+            VK_LMENU | VK_MENU => true,
+            // Right Alt: same, except as AltGr (Ctrl held), which types
+            // letters on many layouts. Release matches the press.
+            VK_RMENU => {
+                if down {
+                    let swallow = mods_before & M_CTRL == 0;
+                    RALT_SWALLOWED.store(swallow, Ordering::Relaxed);
+                    swallow
+                } else {
+                    RALT_SWALLOWED.swap(false, Ordering::Relaxed)
+                }
+            }
+            // Never swallow the release of Ctrl/Shift, or Windows would
+            // think the key is still held down.
+            // The fake Left Ctrl that AltGr sends (scan code 0x21D) must pass.
+            VK_LCONTROL if kb.scanCode & 0x200 != 0 => false,
+            _ => {
+                let is_plain_mod = bit == M_CTRL || bit == M_SHIFT;
+                should_block(vk, mods_before) && (down || !is_plain_mod)
+            }
+        };
+        debug_log(&format!(
+            "vk={vk:#04x} msg={msg:#x} flags={:#x} mods={mods_before:#x} (tracked {tracked:#x}) block={block}",
+            kb.flags
+        ));
+        if block {
+            return 1;
+        }
+    }
+    CallNextHookEx(null_mut(), code, wparam, lparam)
+}
+
+/// Modifiers Windows says are down right now, whether or not we saw them.
+unsafe fn live_mods(flags: u32) -> u8 {
+    let held = |vk: u16| GetAsyncKeyState(vk as i32) < 0;
+    let mut m = 0;
+    if flags & LLKHF_ALTDOWN != 0 {
+        m |= M_ALT;
+    }
+    if held(VK_CONTROL) {
+        m |= M_CTRL;
+    }
+    if held(VK_SHIFT) {
+        m |= M_SHIFT;
+    }
+    if held(VK_LWIN) || held(VK_RWIN) {
+        m |= M_WIN;
+    }
+    m
+}
+
+/// Keys that would leave the app, open system UI or switch layout.
+fn should_block(vk: u16, mods: u8) -> bool {
+    let ctrl = mods & M_CTRL != 0;
+    let shift = mods & M_SHIFT != 0;
+    let alt = mods & M_ALT != 0;
+    match vk {
+        // Start menu, Win+anything, the menu key.
+        VK_LWIN | VK_RWIN | VK_APPS => true,
+        _ if mods & M_WIN != 0 => true,
+        // Alt+Tab, Alt+Esc, Alt+F4, Alt+Space, Ctrl+Esc, Ctrl+Shift+Esc.
+        VK_TAB if alt => true,
+        VK_ESCAPE if alt || ctrl => true,
+        VK_F4 if alt => true,
+        VK_SPACE if alt && !ctrl => true,
+        // Layout switching with Ctrl+Shift (Alt+Shift can't happen: Alt is
+        // swallowed). With AltGr (Ctrl+Alt) Shift must pass for capitals.
+        VK_LSHIFT | VK_RSHIFT | VK_SHIFT if ctrl && !alt => true,
+        VK_LCONTROL | VK_RCONTROL | VK_CONTROL if shift => true,
+        // F10 opens the window menu, like Alt.
+        VK_F10 => true,
+        // Sleep, browser, media and app-launch keys.
+        VK_SLEEP => true,
+        0xA6..=0xB7 => true,
+        _ => false,
+    }
+}
+
+/// Maps a `KeyboardEvent.code` to a Windows virtual-key code.
+fn code_to_vk(code: &str) -> Option<u16> {
+    if let Some(rest) = code.strip_prefix("Key") {
+        let c = rest.chars().next()?;
+        if rest.len() == 1 && c.is_ascii_uppercase() {
+            return Some(c as u16);
+        }
+    }
+    if let Some(rest) = code.strip_prefix("Digit") {
+        let c = rest.chars().next()?;
+        if rest.len() == 1 && c.is_ascii_digit() {
+            return Some(c as u16);
+        }
+    }
+    if let Some(rest) = code.strip_prefix('F') {
+        if let Ok(n) = rest.parse::<u16>() {
+            if (1..=24).contains(&n) {
+                return Some(VK_F1 + n - 1);
+            }
+        }
+    }
+    Some(match code {
+        "Escape" => VK_ESCAPE,
+        "Space" => VK_SPACE,
+        "Enter" => VK_RETURN,
+        "Backspace" => VK_BACK,
+        "Tab" => VK_TAB,
+        "Insert" => VK_INSERT,
+        "Delete" => VK_DELETE,
+        "Home" => VK_HOME,
+        "End" => VK_END,
+        "PageUp" => VK_PRIOR,
+        "PageDown" => VK_NEXT,
+        "ArrowUp" => VK_UP,
+        "ArrowDown" => VK_DOWN,
+        "ArrowLeft" => VK_LEFT,
+        "ArrowRight" => VK_RIGHT,
+        "Pause" => VK_PAUSE,
+        "ScrollLock" => VK_SCROLL,
+        _ => return None,
+    })
+}

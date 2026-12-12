@@ -1,0 +1,32 @@
+[package]
+name = "words4kids"
+version = "0.1.0"
+description = "A playful writing app for kids with a lockable Kid Mode"
+edition = "2021"
+
+[build-dependencies]
+# Pinned: tauri 2.11.x pairs with the 2.6.x build/macros/codegen crates;
+# the newer 2.8.x ones don't compile against it.
+tauri-build = { version = "~2.6", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "5"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_UI_Accessibility",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+
+[profile.release]
+strip = true

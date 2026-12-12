@@ -1,0 +1,91 @@
+# words4kids
+
+A playful writing app for small kids. A grown-up presses **Start Kid Mode**; the app
+takes over the screen, and the kid can bash the keyboard and mouse safely.
+Letters can be plain, colorful, funky (random fonts) or animated.
+
+**Exit Kid Mode:** `Ctrl + Shift + Alt + F5` (changeable in the grown-ups bar).
+
+See [SPEC.md](SPEC.md) for the full design.
+
+## Run it
+
+| | |
+|---|---|
+| Windows | Run `words4kids.exe` (portable, nothing to install; needs WebView2, which ships with Windows 10/11). |
+| Linux | `chmod +x words4kids_*.AppImage` and run it. For the strongest lock use an X11/Xorg session. |
+
+The page and settings are saved in `%APPDATA%\words4kids` (Windows) or
+`~/.local/share/words4kids` (Linux).
+
+## What Kid Mode blocks
+
+- **Windows:** Win key, Alt (so no Alt+Tab, Alt+F4, Alt+Esc, Alt+Space or window
+  menu; AltGr still types letters), F10, Ctrl+Esc, Ctrl+Shift+Esc, the menu key,
+  media/browser keys, keyboard-layout switching; the mouse can't leave the window
+  and the app takes focus back if something else grabs it. Ctrl+Alt+Del and Win+L
+  can't be blocked (Windows reserves them). The key blocking runs in a hidden
+  second copy of `words4kids.exe` (Windows doesn't pass key presses to a hook
+  inside the app while the app is in front); it exits with the app, even after
+  a crash.
+- **Linux (X11):** all keys and the pointer are grabbed by the app. Ctrl+Alt+F-keys
+  (text consoles) still work.
+- **Linux (Wayland):** best effort; the app shows a warning. Start it with
+  `GDK_BACKEND=x11` or use an X11 session for a stronger lock.
+
+If the exit keys are forgotten: Ctrl+Alt+Del → Task Manager (Windows) or a text
+console (Linux) and end `words4kids`. The page is saved continuously.
+
+Troubleshooting switches (environment variables, Windows):
+
+- `W4K_DEBUG=1` logs every key the lock sees to `%TEMP%\words4kids-debug.log`.
+- `W4K_AUTOLOCK=1` starts Kid Mode at launch.
+- `W4K_SKIP=hook,enforce,keylock,fullscreen,topmost` leaves out parts of Kid
+  Mode (the key-blocking helper, focus/mouse keeping, the web engine's key
+  capture, fullscreen, always-on-top), to find which one causes a problem.
+
+## Build from source
+
+Needs Node.js 18+, Rust (rustup) and Tauri's
+[system prerequisites](https://v2.tauri.app/start/prerequisites/)
+(Windows: Visual Studio C++ Build Tools; Linux: `libwebkit2gtk-4.1-dev`,
+`libgtk-3-dev`, `librsvg2-dev`, `build-essential` …).
+
+```sh
+npm install
+npm run dev            # run with hot reload
+npm run build          # Windows: portable exe in src-tauri/target/release/words4kids.exe
+npm run build:linux    # Linux: AppImage in src-tauri/target/release/bundle/appimage/
+```
+
+The AppImage has to be built on Linux (Tauri can't cross-build it from Windows).
+On Linux, `bash scripts/build-linux.sh` does it all: installs the system
+packages (apt, dnf or pacman) and Rust if missing, builds, and copies the
+AppImage to `dist/`. Its output is saved to `build-linux.log`.
+
+`node scripts/preview-server.mjs` serves the UI on http://localhost:5178 for quick
+styling work in a normal browser (nothing gets locked there).
+
+## Project layout
+
+```
+src/                 web UI (plain HTML/CSS/JS, no bundler)
+  fonts/             bundled OFL fonts (regenerate with `npm run fonts`)
+src-tauri/src/
+  main.rs            commands: lock/unlock, platform info
+  storage.rs         autosave to the profile folder
+  lock/win.rs        Windows keyboard hook (helper process) + mouse clip
+  lock/lin.rs        Linux GDK keyboard/pointer grab
+```
+
+## Fonts
+
+48 fonts are bundled (all SIL Open Font License 1.1; licence texts in
+`src/fonts/licenses/`). Grown-ups pick them in the app: **Fonts → Choose…** sets
+the Normal-mode font and which fonts Funky/Animated modes use. Defaults: Didact
+Gothic for Normal; Caveat, Chewy, Bungee, Pacifico, Press Start 2P, Bangers,
+Amatic SC, Oi, Mynerve and Luckiest Guy for Funky. Greek letters only use fonts
+that have Greek (17 of the 48).
+
+To add a font: `npm i -D @fontsource/<name>` then `npm run fonts` (bundles every
+installed `@fontsource` package and regenerates `src/fonts/fonts.js`).

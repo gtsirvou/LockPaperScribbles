@@ -1,0 +1,53 @@
+# words4kids — spec (v0.1)
+
+A writing app for small kids. A parent starts **Kid Mode**, the app takes over the
+screen, and the kid can mash the keyboard and mouse without reaching anything else
+on the computer. Only a secret key combination gets back out.
+
+## Platforms and stack
+- Windows and Linux.
+- Tauri 2: plain HTML/CSS/JS frontend (no bundler), Rust core for the lock.
+- Shipped as a **portable Windows .exe** (needs WebView2, built into Windows 10/11)
+  and a **Linux AppImage**.
+- Data (page + settings) in the user profile: `%APPDATA%\words4kids` on Windows,
+  `~/.local/share/words4kids` on Linux.
+
+## Kid Mode lock
+- Fullscreen, always on top, window cannot be closed.
+- **Windows:** low-level keyboard hook blocks Win keys, Alt+Tab, Alt+Esc, Alt+F4,
+  Alt+Space, Ctrl+Esc, Ctrl+Shift+Esc, the menu key, media/browser/launch keys and
+  the layout-switch shortcuts. The mouse is clipped to the window.
+  Ctrl+Alt+Del and Win+L can't be blocked (Windows reserves them).
+- **Linux X11:** keyboard and pointer are grabbed by the window (pointer confined).
+- **Linux Wayland:** best effort (fullscreen + keep above + grab attempt);
+  parent mode shows a warning that some system shortcuts can't be blocked.
+- **Exit:** Ctrl+Shift+Alt+F5 by default; parents can record another combo
+  (at least two of Ctrl/Shift/Alt plus a key). No PIN, no backdoor: if the combo
+  is forgotten, Ctrl+Alt+Del / a text console is the way out. If the app dies,
+  the OS drops the hook and grabs automatically.
+- Keyboard layout is fixed while locked (layout switching is blocked).
+
+## Writing page
+- Big letters on a page that wraps and scrolls; letter size set by the parent.
+- Kid keys: printable characters (any OS layout, dead keys and AltGr included),
+  Enter (new line), Backspace. Everything else is ignored. Cursor always at end.
+
+## Writing modes
+Chosen with big toolbar buttons (clickable in Kid Mode). A mode change applies to
+letters typed from then on; each letter keeps its own style.
+1. **Normal** — plain, in the parent's Normal font (default Didact Gothic, made for
+   learning to read; has Greek).
+2. **Colorful** — random color from a curated bright palette.
+3. **Funky** — colorful + random font from the fonts the parent picked.
+4. **Animated** — funky + a short random entrance (pop/bounce/spin/drop/…) then a
+   gentle idle motion. Only the newest ~50 animated letters keep moving.
+
+## Parent mode
+- App starts here; big **Start Kid Mode** button.
+- Change exit combo, letter size slider, enable/disable modes, new (clear) page.
+- Font picker: 48 bundled OFL fonts; choose the Normal font and the set used by
+  Funky/Animated (at least one). Greek letters only use fonts that cover Greek.
+- Page and styles autosave and come back on next launch.
+
+## Not in v0.1
+Sounds, export/print, gallery of pages, PIN/grown-up check.

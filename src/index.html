@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>words4kids</title>
+  <link rel="stylesheet" href="fonts/fonts.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="parent">
+  <!-- Grown-ups bar: hidden in Kid Mode -->
+  <header id="parent-bar">
+    <button id="start-kid" class="start-kid" tabindex="-1">Start Kid Mode</button>
+
+    <div class="group">
+      <span class="label">Exit keys</span>
+      <span id="combo-text" class="combo"></span>
+      <button id="combo-change" class="small" tabindex="-1">Change</button>
+    </div>
+
+    <div class="group">
+      <label class="label" for="size">Letter size</label>
+      <input id="size" type="range" min="40" max="180" step="4" />
+    </div>
+
+    <div class="group" id="mode-toggles">
+      <span class="label">Modes</span>
+    </div>
+
+    <div class="group">
+      <span class="label">Fonts</span>
+      <span id="fonts-summary"></span>
+      <button id="fonts-open" class="small" tabindex="-1">Choose…</button>
+    </div>
+
+    <div class="group">
+      <button id="new-page" class="small" tabindex="-1">New page</button>
+      <span id="new-page-confirm" hidden>
+        Clear everything?
+        <button id="new-page-yes" class="small danger" tabindex="-1">Yes, clear</button>
+        <button id="new-page-no" class="small" tabindex="-1">No</button>
+      </span>
+    </div>
+
+    <ul id="notes"></ul>
+  </header>
+
+  <!-- Mode buttons: the kid can use these -->
+  <nav id="modes"></nav>
+
+  <main id="page-wrap">
+    <div id="page"><span id="caret"></span></div>
+  </main>
+
+  <div id="recorder" hidden>
+    <div class="recorder-box">
+      <p>Press the new exit keys now.</p>
+      <p class="hint">Hold at least two of Ctrl, Shift and Alt, then press a letter, number or F-key.</p>
+      <p id="recorder-live" class="combo"></p>
+      <button id="recorder-cancel" class="small" tabindex="-1">Cancel</button>
+    </div>
+  </div>
+
+  <div id="font-panel" hidden>
+    <div class="font-box">
+      <div class="font-head">
+        <h2>Fonts</h2>
+        <span id="font-panel-summary"></span>
+        <label><input type="checkbox" id="font-greek-only" /> Only fonts with Greek</label>
+        <span class="spacer"></span>
+        <button id="font-reset" class="small" tabindex="-1">Reset</button>
+        <button id="font-done" class="start-kid done" tabindex="-1">Done</button>
+      </div>
+      <p class="font-help">Click a card to use it in <b>Funky</b> and <b>Animated</b> modes. Pick <b>Normal</b> on one card for plain writing.
+        Greek letters only use fonts marked “Greek ✓”; a font without Greek shows its Greek sample in grey.</p>
+      <div id="font-grid"></div>
+    </div>
+  </div>
+
+  <script src="fonts/fonts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
