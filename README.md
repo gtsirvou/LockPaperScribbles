@@ -1,32 +1,79 @@
 # words4kids
 
-A playful writing app for small kids. A grown-up presses **Start Kid Mode**; the app
-takes over the screen, and the kid can bash the keyboard and mouse safely.
-Letters can be plain, colorful, funky (random fonts) or animated: 11 ways to
-appear, 7 ways to keep moving (words ripple like a wave), letters that fly away
-on Backspace, words that hop on Space, lines that wave on Enter, and sparkles.
-Grown-ups pick how lively it is under **Animations → Choose…**, and the app
-follows the computer's "reduce motion" setting.
+A playful writing app for small kids. A grown-up starts **Kid Mode**, and the
+app takes over the screen: the kid can bash away at the keyboard and mouse and
+watch their letters appear, with no way to close the app or mess up anything
+else on the computer.
 
-In Kid Mode, **Ctrl+A** highlights the page and **Backspace**/**Delete** then
-clears it (other keys just remove the highlight); the eraser button in the
-kid toolbar clears the page in one click.
+## What it does
 
-**Exit Kid Mode:** `Ctrl + Shift + Alt + F5` (changeable in the grown-ups bar).
-
-See [SPEC.md](SPEC.md) for the full design.
+- **Safe Kid Mode:** the kid can't switch apps, close the window or open
+  menus. A grown-up leaves Kid Mode with **Ctrl + Shift + Alt + F5** (you can
+  change these keys).
+- **Four writing styles**, picked with big buttons the kid can press:
+  - **Normal:** plain letters
+  - **Colorful:** every letter gets a bright color
+  - **Funky:** every letter also gets a different font
+  - **Animated:** letters pop, bounce and spin in, then wiggle and dance
+- **Fun animations:** words wave like a ripple, deleted letters fly away,
+  finished words hop, and sparkles burst as letters land. Grown-ups choose how
+  lively it gets, and the app calms down if the computer is set to reduce
+  motion.
+- **Big, easy letters** in a size you choose.
+- **Many alphabets:** English and other European languages, Greek, Cyrillic,
+  Georgian, Armenian and more. The kid can switch keyboard language in Kid
+  Mode (you can turn that off).
+- **Lots of fonts:** 73 kid-friendly fonts built in. You can also add fonts
+  from your computer and choose which ones the app uses.
+- **Easy clearing:** an eraser button wipes the page, or press **Ctrl + A**
+  then **Backspace**.
+- **Saves by itself:** the page is still there next time you open the app.
+- **Private:** no internet, no ads, no accounts. Nothing leaves your computer.
+- **Windows and Linux.** Nothing to install, and no admin rights needed.
 
 ## Run it
 
-| | |
-|---|---|
-| Windows | Run `words4kids.exe` (portable, nothing to install; needs WebView2, which ships with Windows 10/11). |
-| Linux | `chmod +x words4kids_*.AppImage` and run it. For the strongest lock use an X11/Xorg session. |
+**Windows:** download `words4kids.exe` from the
+[Releases page](https://github.com/gtsirvou/words4kids/releases) and
+double-click it. If Windows says it "protected your PC", click **More info →
+Run anyway** (the app isn't signed yet).
+
+**Linux:** download the `.AppImage` file from the
+[Releases page](https://github.com/gtsirvou/words4kids/releases), right-click
+it → **Properties → Permissions** → tick **Allow executing as program**, then
+double-click it.
+
+Then click **Start Kid Mode** and hand over the keyboard. To get out, press
+**Ctrl + Shift + Alt + F5**.
+
+> Forgot the exit keys? Press **Ctrl + Alt + Del**, open **Task Manager** and
+> end **words4kids**. Nothing is lost: the page saves as the kid types.
+
+## Donations
+
+words4kids is free. If it makes your kids happy and you'd like to support it,
+you can chip in here:
+
+<!-- TODO: put the donation link here -->
+**Donation link coming soon.**
+
+Thank you! ♥
+
+---
+
+## Technical details
+
+Everything below is for the curious and for developers. You don't need any of
+it to use the app. The full design is in [SPEC.md](SPEC.md).
+
+### Where things are saved
 
 The page and settings are saved in `%APPDATA%\words4kids` (Windows) or
-`~/.local/share/words4kids` (Linux).
+`~/.local/share/words4kids` (Linux). The Windows exe is portable and needs
+WebView2, which ships with Windows 10 and 11. On Linux, use an X11/Xorg session
+for the strongest lock.
 
-## What Kid Mode blocks
+### What Kid Mode blocks
 
 - **Windows:** Win key, Alt (so no Alt+Tab, Alt+F4, Alt+Esc, Alt+Space or window
   menu; AltGr still types letters), F10, Ctrl+Esc, Ctrl+Shift+Esc, the menu key,
@@ -42,14 +89,18 @@ The page and settings are saved in `%APPDATA%\words4kids` (Windows) or
   switch keys set up in X itself (e.g. `grp:alt_shift_toggle`) work during the
   lock; GNOME's Super+Space does not.
 - **Linux (X11):** all keys and the pointer are grabbed by the app. Ctrl+Alt+F-keys
-  (text consoles) still work.
+  (text consoles) still work, and are the way out on Linux if the exit keys are
+  forgotten.
 - **Linux (Wayland):** best effort; the app shows a warning. Start it with
   `GDK_BACKEND=x11` or use an X11 session for a stronger lock.
 
-If the exit keys are forgotten: Ctrl+Alt+Del → Task Manager (Windows) or a text
-console (Linux) and end `words4kids`. The page is saved continuously.
+In Kid Mode, **Ctrl+A** highlights the page and **Backspace**/**Delete** then
+clears it; any other key just removes the highlight, so mashing keys can't
+wipe the page.
 
-Troubleshooting switches (environment variables, Windows):
+### Troubleshooting switches
+
+Environment variables (Windows):
 
 - `W4K_DEBUG=1` logs every key the lock sees to `%TEMP%\words4kids-debug.log`.
 - `W4K_AUTOLOCK=1` starts Kid Mode at launch.
@@ -57,7 +108,22 @@ Troubleshooting switches (environment variables, Windows):
   Mode (the key-blocking helper, focus/mouse keeping, the web engine's key
   capture, fullscreen, always-on-top), to find which one causes a problem.
 
-## Security & privacy
+### Animations
+
+Animated mode has 11 entrances (pop, bounce, spin, drop, jelly, swoop, flip,
+stamp, rise, zoom, rubber band) and 7 idle motions (wobble, float, pulse,
+swing, hop, shimmer, twinkle). Letters of a word share their motion and move
+0.12 s apart, like a wave; only the newest ~50 animated letters keep moving.
+Effects: Backspace makes the letter fly away, Space makes the finished word
+hop, Enter makes the line wave, and sparkles burst where a letter lands.
+
+**Animations → Choose…** sets how lively it is (Calm: letters only move as
+they appear; Gentle: they move for ~5 s, then rest; Lively: the newest keep
+moving), which entrances, motions and effects are used, and whether to follow
+the computer's reduce-motion setting (on by default: letters then only fade
+in).
+
+### Security & privacy
 
 Kid Mode works the way a keylogger does: it sees every key pressed on the
 computer, so it can block the ones that would leave the app. Here is exactly
@@ -101,41 +167,7 @@ what the app does and doesn't do.
 
 Found a problem? See [SECURITY.md](SECURITY.md).
 
-## Build from source
-
-Needs Node.js 18+, Rust (rustup) and Tauri's
-[system prerequisites](https://v2.tauri.app/start/prerequisites/)
-(Windows: Visual Studio C++ Build Tools; Linux: `libwebkit2gtk-4.1-dev`,
-`libgtk-3-dev`, `librsvg2-dev`, `build-essential` …).
-
-```sh
-npm install
-npm run dev            # run with hot reload
-npm run build          # Windows: portable exe in src-tauri/target/release/words4kids.exe
-npm run build:linux    # Linux: AppImage in src-tauri/target/release/bundle/appimage/
-```
-
-The AppImage has to be built on Linux (Tauri can't cross-build it from Windows).
-On Linux, `bash scripts/build-linux.sh` does it all: installs the system
-packages (apt, dnf or pacman) and Rust if missing, builds, and copies the
-AppImage to `dist/`. Its output is saved to `build-linux.log`.
-
-`node scripts/preview-server.mjs` serves the UI on http://localhost:5178 for quick
-styling work in a normal browser (nothing gets locked there).
-
-## Project layout
-
-```
-src/                 web UI (plain HTML/CSS/JS, no bundler)
-  fonts/             bundled OFL fonts (regenerate with `npm run fonts`)
-src-tauri/src/
-  main.rs            commands: lock/unlock, platform info
-  storage.rs         autosave to the profile folder
-  lock/win.rs        Windows keyboard hook (helper process) + mouse clip
-  lock/lin.rs        Linux GDK keyboard/pointer grab
-```
-
-## Fonts
+### Fonts
 
 73 fonts are bundled (all SIL Open Font License 1.1; licence texts in
 `src/fonts/licenses/`), covering left-to-right alphabets: Latin (Western,
@@ -177,3 +209,41 @@ folder by hand is picked up at the next start too.
 To bundle a font into the exe instead: `npm i -D @fontsource/<name>` then
 `npm run fonts` (bundles every installed `@fontsource` package and regenerates
 `src/fonts/fonts.js`).
+
+### Build from source
+
+Needs Node.js 18+, Rust (rustup) and Tauri's
+[system prerequisites](https://v2.tauri.app/start/prerequisites/)
+(Windows: Visual Studio C++ Build Tools; Linux: `libwebkit2gtk-4.1-dev`,
+`libgtk-3-dev`, `librsvg2-dev`, `build-essential` …). This repository uses
+Git's SHA-256 format, so cloning needs Git 2.42 or newer.
+
+```sh
+npm install
+npm run dev            # run with hot reload
+npm run build          # Windows: portable exe in src-tauri/target/release/words4kids.exe
+npm run build:linux    # Linux: AppImage in src-tauri/target/release/bundle/appimage/
+```
+
+The AppImage has to be built on Linux (Tauri can't cross-build it from Windows).
+On Linux, `bash scripts/build-linux.sh` does it all: installs the system
+packages (apt, dnf or pacman) and Rust if missing, builds, and copies the
+AppImage to `dist/`. Its output is saved to `build-linux.log`.
+
+`node scripts/preview-server.mjs` serves the UI on http://localhost:5178 for quick
+styling work in a normal browser (nothing gets locked there).
+
+### Project layout
+
+```
+src/                 web UI (plain HTML/CSS/JS, no bundler)
+  app.js             writing page, modes, animations, font and animation panels
+  fontparse.js       reads added font files (name, letters covered)
+  fonts/             bundled OFL fonts (regenerate with `npm run fonts`)
+src-tauri/src/
+  main.rs            commands: lock/unlock, platform info
+  storage.rs         autosave and added fonts, in the profile folder
+  sysfonts.rs        lists and reads the computer's installed fonts
+  lock/win.rs        Windows keyboard hook (helper process) + mouse clip
+  lock/lin.rs        Linux GDK keyboard/pointer grab
+```
