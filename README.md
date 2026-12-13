@@ -57,6 +57,50 @@ Troubleshooting switches (environment variables, Windows):
   Mode (the key-blocking helper, focus/mouse keeping, the web engine's key
   capture, fullscreen, always-on-top), to find which one causes a problem.
 
+## Security & privacy
+
+Kid Mode works the way a keylogger does: it sees every key pressed on the
+computer, so it can block the ones that would leave the app. Here is exactly
+what the app does and doesn't do.
+
+- **No internet, ever.** The app makes no network connections: no updates
+  check, no analytics, no accounts. This is enforced, not just promised: the
+  page runs under a strict Content Security Policy (`src-tauri/tauri.conf.json`)
+  that only allows the app's own files and its messages to its Rust side.
+  Remote scripts, images, fonts and connections are refused, and so is `eval`.
+- **Keys are blocked, never kept.** On Windows the key filter (a low-level
+  keyboard hook) runs in a hidden second copy of `words4kids.exe` that starts
+  with Kid Mode and exits when Kid Mode ends, the app closes, or the app
+  crashes. For each key it only decides "block or let through"; the only things
+  it tells the app are "the exit keys were pressed" and "switch the keyboard
+  language". Letters reach the page through the normal window, like in any app.
+  On Linux the app grabs the keyboard and pointer through GTK (X11) instead.
+  Outside Kid Mode there is no hook and no grab.
+- **The debug log is off unless you switch it on.** Started with `W4K_DEBUG=1`,
+  the app writes the code of every key the lock sees to
+  `%TEMP%\words4kids-debug.log`, which reveals what was typed. Use it only for
+  troubleshooting and delete the file afterwards.
+- **What it stores, and where:** the page and settings in `state.json`, and
+  fonts you added in `fonts/`, inside `%APPDATA%\words4kids` (Windows) or
+  `~/.local/share/words4kids` (Linux). The built-in web engine also keeps its
+  own working folder (caches; about 30 MB) in `%LOCALAPPDATA%\com.words4kids.app`
+  (Windows) or `~/.local/share/com.words4kids.app` and
+  `~/.cache/com.words4kids.app` (Linux). Nothing else is written, except the
+  debug log above. To remove the app, delete the exe (or AppImage) and those
+  folders.
+- **What it reads:** its own data folder, font files you pick, and, for
+  **Add from this computer…**, font files inside the system's font folders
+  (the Rust side refuses any other path). The page has only Tauri's core
+  permissions: no shell, file-system, HTTP or clipboard plugins.
+- **No admin rights.** Nothing is installed system-wide and no system settings
+  are changed. While Kid Mode is on the window stays on top, full-screen and
+  holds the mouse; all of that ends with Kid Mode.
+- **Unsigned for now.** Windows SmartScreen will say "unknown publisher", and
+  some antivirus tools may be wary of a keyboard hook. Build it yourself from
+  this source (below) if you'd rather not trust a downloaded exe.
+
+Found a problem? See [SECURITY.md](SECURITY.md).
+
 ## Build from source
 
 Needs Node.js 18+, Rust (rustup) and Tauri's
