@@ -117,7 +117,8 @@ button.danger:hover { background: #c62828; }
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 10px 6vw 40vh;
+  /* Room above the first line, so letters hopping up aren't cut off. */
+  padding: calc(var(--size) * .45) 6vw 40vh;
   scrollbar-width: thin;
 }
 
@@ -196,11 +197,48 @@ button.danger:hover { background: #c62828; }
   0% { transform: translate(1.5em, .8em) rotate(40deg); opacity: 0; }
   100% { transform: translate(0, 0) rotate(0); opacity: 1; }
 }
+@keyframes enter-flip {
+  0% { transform: perspective(400px) rotateY(90deg); opacity: 0; }
+  60% { transform: perspective(400px) rotateY(-20deg); opacity: 1; }
+  100% { transform: perspective(400px) rotateY(0); }
+}
+@keyframes enter-stamp {
+  0% { transform: scale(2.4); opacity: 0; }
+  50% { transform: scale(1); opacity: 1; }
+  65% { transform: scale(1.25, .75); }
+  82% { transform: scale(.92, 1.08); }
+  100% { transform: scale(1); }
+}
+@keyframes enter-rise {
+  0% { transform: translateY(1.2em); opacity: 0; }
+  60% { transform: translateY(-.12em); opacity: 1; }
+  100% { transform: translateY(0); }
+}
+@keyframes enter-zoom {
+  0% { transform: scale(3); opacity: 0; filter: blur(6px); }
+  100% { transform: scale(1); opacity: 1; filter: blur(0); }
+}
+@keyframes enter-rubber {
+  0% { transform: scale(.2); opacity: 0; }
+  30% { transform: scale(1.4, .7); opacity: 1; }
+  45% { transform: scale(.75, 1.25); }
+  60% { transform: scale(1.15, .85); }
+  75% { transform: scale(.95, 1.05); }
+  100% { transform: scale(1); }
+}
+/* Used instead of the others when the computer asks for less motion. */
+@keyframes enter-fade {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
 
 /* ---------- Animated mode: gentle idle motion ---------- */
+/* Every idle motion starts and ends at rest, so one that stops after a few
+   seconds (Gentle) never freezes mid-tilt. */
 @keyframes idle-wobble {
-  0%, 100% { transform: rotate(-6deg); }
-  50% { transform: rotate(6deg); }
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(6deg); }
+  75% { transform: rotate(-6deg); }
 }
 @keyframes idle-float {
   0%, 100% { transform: translateY(0); }
@@ -209,6 +247,38 @@ button.danger:hover { background: #c62828; }
 @keyframes idle-pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.08); }
+}
+@keyframes idle-hop {
+  0%, 70%, 86%, 94%, 100% { transform: translateY(0); }
+  78% { transform: translateY(-.25em); }
+  90% { transform: translateY(-.06em); }
+}
+@keyframes idle-shimmer {
+  0%, 100% { filter: hue-rotate(0) brightness(1); }
+  50% { filter: hue-rotate(60deg) brightness(1.15); }
+}
+@keyframes idle-twinkle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-.02em); }
+}
+/* Twinkle: a little star blinks at the letter's top corner. */
+.ch.twinkle { position: relative; }
+.ch.twinkle::after {
+  content: '';
+  position: absolute;
+  top: -.04em;
+  right: -.14em;
+  width: .3em;
+  height: .3em;
+  background: #ffb300;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0;
+  animation: twinkle-star var(--tw, 2s ease-in-out infinite);
+}
+@keyframes twinkle-star {
+  0%, 40%, 100% { opacity: 0; transform: scale(.2) rotate(0); }
+  55% { opacity: 1; transform: scale(1) rotate(45deg); }
+  70% { opacity: 0; transform: scale(.3) rotate(90deg); }
 }
 @keyframes idle-swing {
   0%, 100% { transform: rotate(0) translateX(0); }
@@ -351,3 +421,95 @@ button.danger:hover { background: #c62828; }
 .font-card.system { cursor: default; }
 .font-card .add { font-size: 12px; padding: 2px 10px; }
 .font-card .add:disabled { opacity: .7; cursor: default; }
+
+/* ---------- Effects layer: letters flying away, sparkles ---------- */
+#fx {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+  font-size: var(--size);
+  line-height: 1.25;
+  font-family: var(--normal-font);
+  color: var(--ink);
+}
+#fx > .ch { position: fixed; margin: 0; }
+.spark {
+  position: fixed;
+  width: calc(var(--size) * .16);
+  height: calc(var(--size) * .16);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+/* Ctrl+A: the whole page is highlighted; Backspace or Delete clears it. */
+#page.selected .ch, #page.selected .sp { background: rgba(79, 107, 237, .22); }
+#page.selected .ch { border-radius: .08em; }
+
+/* Kid toolbar: clear-the-page button */
+.mode-btn.clear-btn { margin-left: 24px; color: #b42318; display: flex; align-items: center; justify-content: center; }
+.mode-btn.clear-btn svg { width: 46px; height: 46px; }
+.mode-btn.clear-btn:disabled { opacity: .35; transform: none; cursor: default; }
+
+/* Less motion (the computer's setting): the toolbar's demo letters stay still. */
+body.reduce-motion .mode-btn.animated span { animation: none; }
+
+/* ---------- Animations panel (parent mode) ---------- */
+#anim-summary { color: #5b5a66; }
+#anim-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(30, 30, 40, .45);
+  display: flex;
+  justify-content: center;
+  padding: 3vh 3vw;
+}
+#anim-panel[hidden] { display: none; }
+#anim-panel .font-box { max-width: 1100px; overflow-y: auto; }
+.anim-body { padding: 4px 20px 20px; }
+.anim-body h3 { margin: 18px 0 8px; font-size: 16px; }
+.anim-body .hint { font-size: 13px; color: #6b6a75; margin: 0 0 8px; }
+#reduce-note { background: #fff4e5; color: #8a4b00; border-radius: 10px; padding: 8px 12px; font-size: 13px; margin-top: 12px; }
+.levels { display: flex; gap: 12px; flex-wrap: wrap; }
+.level {
+  flex: 1 1 220px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: #fff;
+  border: 3px solid #e8e4d8;
+  border-radius: 14px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.level.on { border-color: var(--accent); }
+.level b { display: block; font-size: 16px; margin-bottom: 2px; }
+.level span { color: #5b5a66; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.anim-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 3px solid #e8e4d8;
+  border-radius: 14px;
+  padding: 6px 12px 6px 8px;
+  cursor: pointer;
+  font-size: 14px;
+  user-select: none;
+}
+.anim-chip.on { border-color: var(--accent); }
+.anim-chip .demo {
+  display: inline-block;
+  width: 54px;
+  text-align: center;
+  font-size: 40px;
+  line-height: 1.2;
+  font-family: "Bungee", var(--normal-font);
+  transform-origin: 50% 70%;
+}
+.fx-list { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.fx-list label, #anim-panel .follow { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.anim-body.idle-off .idles-section { opacity: .45; }

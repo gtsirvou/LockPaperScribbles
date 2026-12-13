@@ -89,8 +89,37 @@ const DEFAULT_FONTS = {
 
 const MODES = ['normal', 'colorful', 'funky', 'animated'];
 const MODE_NAMES = { normal: 'Normal', colorful: 'Colorful', funky: 'Funky', animated: 'Animated' };
-const ENTRANCES = ['pop', 'bounce', 'spin', 'drop', 'jelly', 'swoop'];
-const IDLES = ['wobble', 'float', 'pulse', 'swing'];
+// Animated mode. Keyframes are in style.css (enter-*, idle-*).
+const ENTRANCES = ['pop', 'bounce', 'spin', 'drop', 'jelly', 'swoop', 'flip', 'stamp', 'rise', 'zoom', 'rubber'];
+const IDLES = ['wobble', 'float', 'pulse', 'swing', 'hop', 'shimmer', 'twinkle'];
+const ANIM_NAMES = {
+  pop: 'Pop', bounce: 'Bounce', spin: 'Spin', drop: 'Drop', jelly: 'Jelly', swoop: 'Swoop',
+  flip: 'Flip', stamp: 'Stamp', rise: 'Rise', zoom: 'Zoom', rubber: 'Rubber band',
+  wobble: 'Wobble', float: 'Float', pulse: 'Pulse', swing: 'Swing', hop: 'Hop',
+  shimmer: 'Shimmer', twinkle: 'Twinkle',
+};
+// Seconds for one round of each idle motion (randomly within the range).
+const IDLE_SECONDS = { hop: [2.6, 4.2], shimmer: [2.4, 3.6], twinkle: [1.8, 3] };
+const FX_NAMES = {
+  exit: 'Letters fly away on Backspace',
+  hop: 'A finished word hops (Space)',
+  wave: 'The line waves (Enter)',
+  sparkles: 'Sparkles when a letter lands',
+};
+const LEVELS = {
+  calm: ['Calm', 'Letters only move as they appear.'],
+  gentle: ['Gentle', 'Letters keep moving for a few seconds, then rest.'],
+  lively: ['Lively', 'The newest letters keep moving.'],
+};
+const DEFAULT_ANIM = {
+  level: 'lively',
+  entrances: [...ENTRANCES],
+  idles: [...IDLES],
+  fx: { exit: true, hop: true, wave: true, sparkles: true },
+  followOS: true,      // the computer's "reduce motion" setting wins
+};
+const WAVE_STEP = 0.12;      // seconds between neighbouring letters' motion
+const GENTLE_SECONDS = 5;    // how long letters keep moving in Gentle
 
 const DEFAULT_SETTINGS = {
   combo: { ctrl: true, shift: true, alt: true, code: 'F5' },
@@ -99,6 +128,7 @@ const DEFAULT_SETTINGS = {
   mode: 'normal',
   fonts: DEFAULT_FONTS,
   allowLayout: true,   // kid may switch keyboard language in Kid Mode
+  anim: DEFAULT_ANIM,
 };
 
 // ---------- State ----------
@@ -126,6 +156,21 @@ function pickOther(n, last) {
   while (i === last) i = rand(n);
   return i;
 }
+
+const mod = (a, n) => ((a % n) + n) % n;
+
+// The computer's "reduce motion" setting (Windows: Settings → Accessibility →
+// Visual effects → Animation effects; GNOME: Accessibility → Reduce Animation).
+const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/** 'reduced', 'calm', 'gentle' or 'lively'. */
+function motion() {
+  if (settings.anim.followOS && reduceQuery.matches) return 'reduced';
+  return settings.anim.level;
+}
+const fxOn = name => motion() !== 'reduced' && !!settings.anim.fx[name];
+/** `name` if it's still ticked, else a ticked one (for letters saved earlier). */
+const allowed = (list, name) => (list.includes(name) ? name : list[0]);
 
 /** Whether Funky may use this font, given the thick/thin tick boxes. */
 function weightAllowed(family) {
@@ -163,9 +208,17 @@ function makeLetter(c) {
   L.k = pickOther(PALETTE.length, prev?.k);
   if (m === 'funky' || m === 'animated') L.f = pickFont(c, prev?.f);
   if (m === 'animated') {
-    L.e = pick(ENTRANCES);
-    L.i = pick(IDLES);
-    L.d = +(1.6 + Math.random() * 1.6).toFixed(2);
+    L.e = pick(settings.anim.entrances);
+    // Letters of one word share their idle motion, so the word moves as a wave.
+    if (prev && prev.m === 'animated' && prev.c !== ' ' && prev.c !== '\n' &&
+        settings.anim.idles.includes(prev.i)) {
+      L.i = prev.i;
+      L.d = prev.d;
+    } else {
+      L.i = pick(settings.anim.idles);
+      const [lo, hi] = IDLE_SECONDS[L.i] || [1.6, 3.2];
+      L.d = +(lo + Math.random() * (hi - lo)).toFixed(2);
+    }
   }
   return L;
 }
@@ -192,22 +245,46 @@ function buildEl(L) {
   return el;
 }
 
-function setAnimation(el, L, { entrance, idle }) {
+/** Starts a letter's entrance and/or idle motion. Returns whether it keeps
+ *  moving. `idx` is its place on the page: the idle motion is timed from it,
+ *  so neighbouring letters move one after the other, like a wave. */
+function setAnimation(el, L, idx, { entrance, idle }) {
+  const m = motion();
   const parts = [];
-  if (entrance) parts.push(`enter-${L.e} ${ENTER_SECONDS}s ease-out both`);
-  if (idle) {
-    const delay = entrance ? `${ENTER_SECONDS}s` : `-${(Math.random() * L.d).toFixed(2)}s`;
-    parts.push(`idle-${L.i} ${L.d}s ease-in-out ${delay} infinite`);
+  if (entrance) {
+    const e = m === 'reduced' ? 'fade' : allowed(settings.anim.entrances, L.e);
+    parts.push(`enter-${e} ${ENTER_SECONDS}s ease-out both`);
+  }
+  el.classList.remove('twinkle');
+  const moving = idle && (m === 'lively' || (m === 'gentle' && entrance));
+  if (moving) {
+    const i = allowed(settings.anim.idles, L.i);
+    const d = L.d || 2.4;
+    // Phase = (time - idx * WAVE_STEP) for every letter, whenever it started.
+    const now = document.timeline.currentTime / 1000;
+    const delay = entrance
+      ? ENTER_SECONDS + mod(idx * WAVE_STEP - now - ENTER_SECONDS, d)
+      : mod(idx * WAVE_STEP - now, d) - d;
+    const count = m === 'gentle' ? Math.max(1, Math.round(GENTLE_SECONDS / d)) : 'infinite';
+    const timing = `${d}s ease-in-out ${delay.toFixed(3)}s ${count}`;
+    parts.push(`idle-${i} ${timing}`);
+    if (i === 'twinkle') {
+      el.classList.add('twinkle');
+      el.style.setProperty('--tw', timing);
+    }
   }
   el.style.animation = parts.length ? parts.join(', ') : 'none';
+  return moving;
+}
+
+function stopIdle(el) {
+  el.style.animation = 'none';
+  el.classList.remove('twinkle');
 }
 
 function trackIdle(el) {
   idleQueue.push(el);
-  while (idleQueue.length > IDLE_LIMIT) {
-    const old = idleQueue.shift();
-    old.style.animation = 'none';
-  }
+  while (idleQueue.length > IDLE_LIMIT) stopIdle(idleQueue.shift());
 }
 
 /** Puts the caret right after the last letter (inside its word, so it
@@ -235,8 +312,8 @@ function appendDom(L, fresh) {
   els.push(el);
   placeCaret();
   if (L.m === 'animated' && el.classList.contains('ch') && fresh) {
-    setAnimation(el, L, { entrance: true, idle: true });
-    trackIdle(el);
+    if (setAnimation(el, L, els.length - 1, { entrance: true, idle: true })) trackIdle(el);
+    if (fxOn('sparkles')) setTimeout(() => sparkle(el), ENTER_SECONDS * 550);
   }
   return el;
 }
@@ -246,15 +323,17 @@ function renderAll() {
   els = [];
   idleQueue = [];
   letters.forEach(L => appendDom(L, false));
-  // The newest animated letters come back to life (without the entrance).
+  // In Lively, the newest animated letters come back to life (no entrance).
   const animated = [];
-  for (let i = letters.length - 1; i >= 0 && animated.length < IDLE_LIMIT; i--) {
+  for (let i = letters.length - 1; motion() === 'lively' && i >= 0 && animated.length < IDLE_LIMIT; i--) {
     if (letters[i].m === 'animated' && els[i].classList.contains('ch')) animated.unshift(i);
   }
   for (const i of animated) {
-    setAnimation(els[i], letters[i], { entrance: false, idle: true });
+    setAnimation(els[i], letters[i], i, { entrance: false, idle: true });
     idleQueue.push(els[i]);
   }
+  setSelected(false);
+  updateClearButton();
   scrollToCaret();
 }
 
@@ -274,14 +353,18 @@ function typeChar(c) {
   const L = makeLetter(c);
   letters.push(L);
   appendDom(L, true);
+  if (c === ' ' && fxOn('hop')) celebrateWord();
+  if (c === '\n' && fxOn('wave')) waveLine();
+  if (letters.length === 1) updateClearButton();
   scrollToCaret();
   scheduleSave();
 }
 
 function backspace() {
   if (!letters.length) return;
-  letters.pop();
+  const L = letters.pop();
   const el = els.pop();
+  if (L.m === 'animated' && fxOn('exit') && el.classList.contains('ch')) flyAway(el);
   const parent = el.parentNode;
   caret.remove();
   el.remove();
@@ -289,6 +372,7 @@ function backspace() {
   placeCaret();
   const qi = idleQueue.indexOf(el);
   if (qi >= 0) idleQueue.splice(qi, 1);
+  if (!letters.length) updateClearButton();
   scrollToCaret();
   scheduleSave();
 }
@@ -297,6 +381,145 @@ function clearPage() {
   letters = [];
   renderAll();
   scheduleSave();
+}
+
+// ---------- Effects: flying letters, sparkles, hops and waves ----------
+// Flying letters and sparkles are copies in the #fx layer, so the page
+// itself changes at once and the caret never waits for an animation.
+const fxLayer = $('fx');
+const FX_MAX = 500;   // most effect pieces on screen at once
+
+/** A copy of a letter, placed exactly over it in the effects layer. */
+function fxCopy(el) {
+  if (fxLayer.childElementCount >= FX_MAX) return null;
+  const r = el.getBoundingClientRect();
+  if (!r.width || r.bottom < 0 || r.top > innerHeight) return null;
+  const c = el.cloneNode(true);
+  c.classList.remove('twinkle');
+  c.style.animation = 'none';
+  c.style.left = `${r.left}px`;
+  c.style.top = `${r.top}px`;
+  fxLayer.appendChild(c);
+  return c;
+}
+
+function fxAnimate(node, frames, options) {
+  const a = node.animate(frames, { fill: 'forwards', ...options });
+  a.onfinish = a.oncancel = () => node.remove();
+}
+
+const EXITS = [
+  // shrink and spin away
+  [{ transform: 'none', opacity: 1 }, { transform: 'scale(0) rotate(-300deg)', opacity: 0 }],
+  // pop like a bubble
+  [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.5)', opacity: .8, offset: .6 },
+   { transform: 'scale(1.9)', opacity: 0 }],
+  // fall off the page
+  [{ transform: 'none', opacity: 1 }, { transform: 'translateY(2.5em) rotate(50deg)', opacity: 0 }],
+  // float up
+  [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-1.4em) scale(.6)', opacity: 0 }],
+];
+
+/** Backspace: the letter's copy flies away. */
+function flyAway(el) {
+  const c = fxCopy(el);
+  if (!c) return;
+  const i = rand(EXITS.length);
+  fxAnimate(c, EXITS[i], { duration: i === 1 ? 380 : 560, easing: i === 2 ? 'cubic-bezier(.5,0,1,1)' : 'ease-in' });
+  if (i === 1 && fxOn('sparkles')) sparkle(el, 4);
+}
+
+/** A little burst of stars around a letter. */
+function sparkle(el, count = 6) {
+  if (!el.isConnected && !fxLayer.contains(el)) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width || r.bottom < 0 || r.top > innerHeight) return;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const size = settings.size;
+  for (let k = 0; k < count && fxLayer.childElementCount < FX_MAX; k++) {
+    const s = document.createElement('span');
+    s.className = 'spark';
+    s.style.background = PALETTE[rand(PALETTE.length)];
+    s.style.left = `${cx}px`;
+    s.style.top = `${cy}px`;
+    fxLayer.appendChild(s);
+    const angle = (k / count) * Math.PI * 2 + Math.random() * .8;
+    const dist = size * (.45 + Math.random() * .4);
+    const dx = Math.cos(angle) * dist, dy = Math.sin(angle) * dist;
+    fxAnimate(s, [
+      { transform: 'translate(-50%, -50%) scale(.4) rotate(0)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1) rotate(90deg)`, opacity: 1, offset: .6 },
+      { transform: `translate(calc(-50% + ${dx * 1.2}px), calc(-50% + ${dy * 1.2}px)) scale(0) rotate(180deg)`, opacity: 0 },
+    ], { duration: 650 + rand(200), easing: 'ease-out' });
+  }
+}
+
+/** Space: the animated letters of the word just finished hop, one by one.
+ *  Uses `translate`, which adds to the letters' own (transform) motion. */
+function celebrateWord() {
+  const word = [];
+  for (let i = letters.length - 2; i >= 0 && letters[i].c !== ' ' && letters[i].c !== '\n'; i--) {
+    if (letters[i].m === 'animated') word.unshift(els[i]);
+  }
+  word.forEach((el, j) => el.animate([
+    { translate: '0 0' }, { translate: '0 -.35em', offset: .4 },
+    { translate: '0 .04em', offset: .75 }, { translate: '0 0' },
+  ], { duration: 460, delay: j * 60, easing: 'ease-out' }));
+}
+
+/** Enter: the animated letters of the line just finished do a wave. */
+function waveLine() {
+  const line = [];
+  for (let i = letters.length - 2; i >= 0 && letters[i].c !== '\n' && line.length < 120; i--) {
+    if (letters[i].m === 'animated' && els[i].classList.contains('ch')) line.unshift(els[i]);
+  }
+  line.forEach((el, j) => el.animate([
+    { translate: '0 0', scale: '1' }, { translate: '0 -.3em', scale: '1.15', offset: .45 },
+    { translate: '0 0', scale: '1' },
+  ], { duration: 520, delay: j * 30, easing: 'ease-in-out' }));
+}
+
+/** Clears the page; the letters on screen fly off in all directions
+ *  (or just fade, when the computer asks for less motion). */
+function clearWithFx() {
+  if (!letters.length) return;
+  const reduced = motion() === 'reduced';
+  const wrap = pageWrap.getBoundingClientRect();
+  let n = 0;
+  for (let i = els.length - 1; i >= 0 && n < 400; i--) {
+    const el = els[i];
+    if (!el.classList.contains('ch')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom < wrap.top) break;          // above the view: no need to look further up
+    if (r.top > wrap.bottom) continue;
+    const c = fxCopy(el);
+    if (!c) continue;
+    n++;
+    if (reduced) {
+      fxAnimate(c, [{ opacity: 1 }, { opacity: 0 }], { duration: 300 });
+      continue;
+    }
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.max(innerWidth, innerHeight) * (.6 + Math.random() * .4);
+    fxAnimate(c, [
+      { transform: 'none', opacity: 1 },
+      { transform: `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px) rotate(${rand(1440) - 720}deg) scale(.5)`, opacity: 0 },
+    ], { duration: 800 + rand(500), delay: rand(220), easing: 'cubic-bezier(.4,0,.8,.6)' });
+  }
+  clearPage();
+}
+
+// ---------- Ctrl+A: select the whole page ----------
+let selected = false;
+function setSelected(on) {
+  selected = on && letters.length > 0;
+  page.classList.toggle('selected', selected);
+}
+
+// ---------- Kid toolbar: clear button ----------
+function updateClearButton() {
+  const btn = document.querySelector('.clear-btn');
+  if (btn) btn.disabled = !letters.length;
 }
 
 /** Keeps the caret in view with about one line of room below it. */
@@ -337,6 +560,18 @@ async function loadState() {
         useThin: f.useThin !== false,
       };
       if (!settings.fonts.funky.length) settings.fonts.funky = [...DEFAULT_FONTS.funky];
+      const a = s.settings.anim || {};
+      const keep = (list, all, def) => {
+        const ok = Array.isArray(list) ? list.filter(x => all.includes(x)) : [];
+        return ok.length ? ok : [...def];
+      };
+      settings.anim = {
+        level: LEVELS[a.level] ? a.level : DEFAULT_ANIM.level,
+        entrances: keep(a.entrances, ENTRANCES, DEFAULT_ANIM.entrances),
+        idles: keep(a.idles, IDLES, DEFAULT_ANIM.idles),
+        fx: { ...DEFAULT_ANIM.fx, ...a.fx },
+        followOS: a.followOS !== false,
+      };
     }
     if (Array.isArray(s.letters)) letters = s.letters.filter(L => L && typeof L.c === 'string');
   } catch (err) {
@@ -380,6 +615,16 @@ function renderModes() {
     });
     nav.appendChild(btn);
   }
+  const clear = document.createElement('button');
+  clear.className = 'mode-btn clear-btn';
+  clear.tabIndex = -1;
+  clear.title = 'Clear the page';
+  // An eraser.
+  clear.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">' +
+    '<path d="M27 8 42 23 24 41H14L6 33Z" fill="#ffd6d6"/><path d="M17 18 32 33"/><path d="M24 41H42"/></g></svg>';
+  clear.disabled = !letters.length;
+  clear.addEventListener('click', clearWithFx);
+  nav.appendChild(clear);
 }
 
 function renderModeToggles() {
@@ -972,6 +1217,134 @@ function renderSystemGrid() {
   }
 }
 
+// ---------- Animations panel (parent mode) ----------
+let animPanelOpen = false;
+let demoTimer = null;
+
+function animSummaryText() {
+  if (motion() === 'reduced') return 'Reduced (this computer asks for less motion)';
+  const a = settings.anim;
+  const fx = Object.keys(FX_NAMES).filter(k => a.fx[k]).length;
+  return `${LEVELS[a.level][0]} · ${a.entrances.length} entrances · ${a.idles.length} motions · ${fx} effects`;
+}
+
+/** Applies a change: the page's letters pick it up at once. */
+function animChanged({ rerender = false } = {}) {
+  lastMotion = motion();
+  document.body.classList.toggle('reduce-motion', motion() === 'reduced');
+  $('anim-summary').textContent = animSummaryText();
+  if (rerender) renderAll();
+  if (animPanelOpen) renderAnimPanel();
+  scheduleSave();
+}
+
+function replayDemo(el, name) {
+  el.style.animation = 'none';
+  void el.offsetWidth; // restart the animation
+  el.style.animation = `enter-${name} ${ENTER_SECONDS}s ease-out both`;
+}
+
+function animChip(name, on, kind, i) {
+  const chip = document.createElement('label');
+  chip.className = 'anim-chip' + (on ? ' on' : '');
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = on;
+  const demo = document.createElement('span');
+  demo.className = 'demo ch';
+  demo.textContent = 'Aa'[i % 2];
+  demo.style.color = PALETTE[(i * 5) % PALETTE.length];
+  if (kind === 'entrance') {
+    demo.dataset.entrance = name;
+    replayDemo(demo, name);
+    chip.addEventListener('mouseenter', () => replayDemo(demo, name));
+  } else {
+    const timing = `${(IDLE_SECONDS[name] || [2.2])[0]}s ease-in-out infinite`;
+    demo.style.animation = `idle-${name} ${timing}`;
+    if (name === 'twinkle') {
+      demo.classList.add('twinkle');
+      demo.style.setProperty('--tw', timing);
+    }
+  }
+  chip.append(cb, demo, ANIM_NAMES[name]);
+  cb.addEventListener('change', () => {
+    const key = kind === 'entrance' ? 'entrances' : 'idles';
+    const list = settings.anim[key];
+    if (cb.checked) list.push(name);
+    else if (list.length > 1) list.splice(list.indexOf(name), 1);
+    else cb.checked = true; // keep at least one
+    animChanged({ rerender: kind === 'idle' });
+  });
+  return chip;
+}
+
+function renderAnimPanel() {
+  const a = settings.anim;
+  $('reduce-note').hidden = !(reduceQuery.matches && a.followOS);
+  $('follow-os').checked = a.followOS;
+  $('anim-body').classList.toggle('idle-off', a.level === 'calm');
+
+  const levels = $('levels');
+  levels.innerHTML = '';
+  for (const [id, [name, help]] of Object.entries(LEVELS)) {
+    const box = document.createElement('label');
+    box.className = 'level' + (a.level === id ? ' on' : '');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'level';
+    radio.checked = a.level === id;
+    const text = document.createElement('div');
+    const b = document.createElement('b');
+    b.textContent = name;
+    const span = document.createElement('span');
+    span.textContent = help;
+    text.append(b, span);
+    box.append(radio, text);
+    radio.addEventListener('change', () => {
+      a.level = id;
+      animChanged({ rerender: true });
+    });
+    levels.appendChild(box);
+  }
+
+  const ent = $('entrance-chips');
+  ent.innerHTML = '';
+  ENTRANCES.forEach((n, i) => ent.appendChild(animChip(n, a.entrances.includes(n), 'entrance', i)));
+  const idl = $('idle-chips');
+  idl.innerHTML = '';
+  IDLES.forEach((n, i) => idl.appendChild(animChip(n, a.idles.includes(n), 'idle', i)));
+
+  const fx = $('fx-list');
+  fx.innerHTML = '';
+  for (const [key, text] of Object.entries(FX_NAMES)) {
+    const label = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!a.fx[key];
+    cb.addEventListener('change', () => {
+      a.fx[key] = cb.checked;
+      animChanged();
+    });
+    label.append(cb, text);
+    fx.appendChild(label);
+  }
+}
+
+function openAnimPanel() {
+  animPanelOpen = true;
+  $('anim-panel').hidden = false;
+  renderAnimPanel();
+  // The entrance demos play again every couple of seconds.
+  demoTimer = setInterval(() => {
+    document.querySelectorAll('#entrance-chips .demo').forEach(d => replayDemo(d, d.dataset.entrance));
+  }, 2200);
+}
+function closeAnimPanel() {
+  animPanelOpen = false;
+  $('anim-panel').hidden = true;
+  clearInterval(demoTimer);
+}
+
 // ---------- Kid Mode ----------
 function renderNotes(notes, warn) {
   const ul = $('notes');
@@ -1056,6 +1429,7 @@ function isTypable(e) {
 // Kid Mode turns it back on.
 const relockIfNeeded = () => { if (kid && !keyLockOn) engageKeyLock(); };
 window.addEventListener('pointerdown', relockIfNeeded, true);
+pageWrap.addEventListener('pointerdown', () => setSelected(false));
 
 window.addEventListener('keydown', e => {
   relockIfNeeded();
@@ -1067,6 +1441,10 @@ window.addEventListener('keydown', e => {
     }
     return;
   }
+  if (animPanelOpen) {
+    if (e.key === 'Escape') closeAnimPanel();
+    return;
+  }
 
   if (matchesCombo(e)) {
     e.preventDefault();
@@ -1076,6 +1454,22 @@ window.addEventListener('keydown', e => {
 
   // In parent mode, let the size slider and checkboxes use their keys.
   if (!kid && e.target instanceof HTMLInputElement) return;
+
+  // Ctrl+A highlights the page; Backspace or Delete then clears it. Any
+  // other key just removes the highlight, so mashing can't wipe the page.
+  if (e.ctrlKey && !e.altKey && e.code === 'KeyA') {
+    e.preventDefault();
+    setSelected(true);
+    return;
+  }
+  if (selected && !/^(Control|Shift|Alt|AltGraph|Meta|OS|CapsLock)$/.test(e.key)) {
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      e.preventDefault();
+      clearWithFx();
+      return;
+    }
+    setSelected(false);
+  }
 
   let handled = true;
   if (e.key === 'Enter') typeChar('\n');
@@ -1135,6 +1529,29 @@ $('font-reset').addEventListener('click', () => {
   fontsChanged();
 });
 
+$('anim-open').addEventListener('click', openAnimPanel);
+$('anim-done').addEventListener('click', closeAnimPanel);
+$('anim-reset').addEventListener('click', () => {
+  settings.anim = structuredClone(DEFAULT_ANIM);
+  animChanged({ rerender: true });
+});
+$('follow-os').addEventListener('change', e => {
+  settings.anim.followOS = e.target.checked;
+  animChanged({ rerender: true });
+});
+// The computer's setting can change while the app is open. Some systems
+// don't announce it, so it's also checked when the window gets focus back.
+let lastMotion = null;
+function checkMotion() {
+  if (motion() !== lastMotion) {
+    const first = lastMotion === null;
+    lastMotion = motion();
+    if (!first) animChanged({ rerender: true });
+  }
+}
+reduceQuery.addEventListener('change', checkMotion);
+window.addEventListener('focus', checkMotion);
+
 $('allow-layout').addEventListener('change', e => {
   settings.allowLayout = e.target.checked;
   scheduleSave();
@@ -1156,7 +1573,7 @@ function closeConfirm() {
   $('new-page').hidden = false;
   $('new-page-confirm').hidden = true;
 }
-$('new-page-yes').addEventListener('click', () => { clearPage(); closeConfirm(); });
+$('new-page-yes').addEventListener('click', () => { clearWithFx(); closeConfirm(); });
 $('new-page-no').addEventListener('click', closeConfirm);
 
 listen('kid-unlocked', () => {
@@ -1182,6 +1599,9 @@ listen('lock-note', ev => {
   $('combo-text').textContent = comboText(settings.combo);
   applyNormalFont();
   updateFontSummaries();
+  document.body.classList.toggle('reduce-motion', motion() === 'reduced');
+  $('anim-summary').textContent = animSummaryText();
+  checkMotion();
   renderModeToggles();
   renderModes();
   // Draw the page once the fonts are in, so letters don't jump.

@@ -31,7 +31,11 @@ on the computer. Only a secret key combination gets back out.
 ## Writing page
 - Big letters on a page that wraps and scrolls; letter size set by the parent.
 - Kid keys: printable characters (any OS layout, dead keys and AltGr included),
-  Enter (new line), Backspace. Everything else is ignored. Cursor always at end.
+  Enter (new line), Backspace. Ctrl+A highlights the whole page; Backspace or
+  Delete then clears it, any other key just removes the highlight (so mashing
+  can't wipe the page). Everything else is ignored. Cursor always at end.
+- Kid toolbar: the mode buttons plus an eraser button that clears the page in
+  one click (the letters on screen fly away).
 - Left-to-right alphabets only: Latin (incl. Nordic, Central European, Baltic,
   Turkish, Romanian, Vietnamese), Greek, Cyrillic, Georgian, Armenian, Ethiopic.
   A combining mark joins the letter before it.
@@ -43,12 +47,27 @@ letters typed from then on; each letter keeps its own style.
    learning to read; has Greek).
 2. **Colorful** — random color from a curated bright palette.
 3. **Funky** — colorful + random font from the fonts the parent picked.
-4. **Animated** — funky + a short random entrance (pop/bounce/spin/drop/…) then a
-   gentle idle motion. Only the newest ~50 animated letters keep moving.
+4. **Animated** — funky + a random entrance (pop, bounce, spin, drop, jelly,
+   swoop, flip, stamp, rise, zoom, rubber band), then an idle motion (wobble,
+   float, pulse, swing, hop, shimmer, twinkle). Letters of a word share their
+   motion and move one after the other (0.12 s apart), like a wave. Only the
+   newest ~50 animated letters keep moving.
+   Effects for animated letters: Backspace makes the letter fly away (shrink and
+   spin, pop like a bubble, fall, or float up); Space makes the finished word
+   hop; Enter makes the line wave; sparkles burst where a letter lands.
+
+### Animations (parent panel)
+- **How lively:** Calm (entrances only), Gentle (idle motion stops after ~5 s),
+  Lively (newest letters keep moving; default).
+- Tick boxes for every entrance and idle motion (at least one of each stays on),
+  with live demos, and for each effect.
+- **Reduce motion:** follows the computer's setting by default — then letters
+  only fade in, nothing else moves, and clearing just fades. Can be unticked.
 
 ## Parent mode
 - App starts here; big **Start Kid Mode** button.
-- Change exit combo, letter size slider, enable/disable modes, new (clear) page.
+- Change exit combo, letter size slider, enable/disable modes, animations
+  (see above), new (clear) page.
 - Font picker: 73 bundled OFL fonts; choose the Normal font and the set used by
   Funky/Animated (at least one). Each card shows a box per language group it
   supports; chips filter by language. Thick/Thin tick boxes (measured stroke

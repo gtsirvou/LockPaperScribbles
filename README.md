@@ -2,7 +2,15 @@
 
 A playful writing app for small kids. A grown-up presses **Start Kid Mode**; the app
 takes over the screen, and the kid can bash the keyboard and mouse safely.
-Letters can be plain, colorful, funky (random fonts) or animated.
+Letters can be plain, colorful, funky (random fonts) or animated: 11 ways to
+appear, 7 ways to keep moving (words ripple like a wave), letters that fly away
+on Backspace, words that hop on Space, lines that wave on Enter, and sparkles.
+Grown-ups pick how lively it is under **Animations → Choose…**, and the app
+follows the computer's "reduce motion" setting.
+
+In Kid Mode, **Ctrl+A** highlights the page and **Backspace**/**Delete** then
+clears it (other keys just remove the highlight); the eraser button in the
+kid toolbar clears the page in one click.
 
 **Exit Kid Mode:** `Ctrl + Shift + Alt + F5` (changeable in the grown-ups bar).
 

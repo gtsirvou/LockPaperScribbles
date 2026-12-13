@@ -39,6 +39,12 @@
     </div>
 
     <div class="group">
+      <span class="label">Animations</span>
+      <span id="anim-summary"></span>
+      <button id="anim-open" class="small" tabindex="-1">Choose…</button>
+    </div>
+
+    <div class="group">
       <button id="new-page" class="small" tabindex="-1">New page</button>
       <span id="new-page-confirm" hidden>
         Clear everything?
@@ -57,12 +63,44 @@
     <div id="page"><span id="caret"></span></div>
   </main>
 
+  <!-- Copies of letters flying away, and sparkles -->
+  <div id="fx" aria-hidden="true"></div>
+
   <div id="recorder" hidden>
     <div class="recorder-box">
       <p>Press the new exit keys now.</p>
       <p class="hint">Hold at least two of Ctrl, Shift and Alt, then press a letter, number or F-key.</p>
       <p id="recorder-live" class="combo"></p>
       <button id="recorder-cancel" class="small" tabindex="-1">Cancel</button>
+    </div>
+  </div>
+
+  <div id="anim-panel" hidden>
+    <div class="font-box">
+      <div class="font-head">
+        <h2>Animations</h2>
+        <span class="spacer"></span>
+        <button id="anim-reset" class="small" tabindex="-1">Reset</button>
+        <button id="anim-done" class="start-kid done" tabindex="-1">Done</button>
+      </div>
+      <div class="anim-body" id="anim-body">
+        <p id="reduce-note" hidden>This computer is set to <b>reduce motion</b>, so letters only fade in and nothing else moves.
+          Untick “Follow this computer's reduce-motion setting” below to use these choices anyway.</p>
+        <h3>How lively?</h3>
+        <div class="levels" id="levels"></div>
+        <h3>How letters appear</h3>
+        <p class="hint">Each new letter in <b>Animated</b> mode gets one of the ticked entrances. Hover over one to see it again.</p>
+        <div class="chips" id="entrance-chips"></div>
+        <div class="idles-section">
+          <h3>How letters keep moving</h3>
+          <p class="hint">Letters in a word move together, one after the other, like a wave.</p>
+          <div class="chips" id="idle-chips"></div>
+        </div>
+        <h3>Effects</h3>
+        <div class="fx-list" id="fx-list"></div>
+        <h3>Comfort</h3>
+        <label class="follow"><input type="checkbox" id="follow-os" /> Follow this computer's reduce-motion setting</label>
+      </div>
     </div>
   </div>
 
