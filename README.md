@@ -161,6 +161,11 @@ what the app does and doesn't do.
 - **No admin rights.** Nothing is installed system-wide and no system settings
   are changed. While Kid Mode is on the window stays on top, full-screen and
   holds the mouse; all of that ends with Kid Mode.
+- **Built in the open.** Release files are built by GitHub Actions from the
+  public source (`.github/workflows/build.yml`), not on anyone's PC. Each
+  release lists SHA-256 checksums and has a build attestation; with the GitHub
+  CLI, `gh attestation verify words4kids.exe --repo gtsirvou/words4kids` shows
+  which commit and workflow built the file.
 - **Unsigned for now.** Windows SmartScreen will say "unknown publisher", and
   some antivirus tools may be wary of a keyboard hook. Build it yourself from
   this source (below) if you'd rather not trust a downloaded exe.
@@ -229,6 +234,11 @@ The AppImage has to be built on Linux (Tauri can't cross-build it from Windows).
 On Linux, `bash scripts/build-linux.sh` does it all: installs the system
 packages (apt, dnf or pacman) and Rust if missing, builds, and copies the
 AppImage to `dist/`. Its output is saved to `build-linux.log`.
+
+**Releases:** pushing a tag like `v0.2.0` (matching the version in
+`src-tauri/tauri.conf.json`) makes GitHub Actions build both files and publish
+the release. Every push to `main` also builds both, as downloadable workflow
+artifacts kept for 7 days.
 
 `node scripts/preview-server.mjs` serves the UI on http://localhost:5178 for quick
 styling work in a normal browser (nothing gets locked there).
