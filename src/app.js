@@ -122,7 +122,9 @@ const WAVE_STEP = 0.12;      // seconds between neighbouring letters' motion
 const GENTLE_SECONDS = 5;    // how long letters keep moving in Gentle
 
 const DEFAULT_SETTINGS = {
-  combo: { ctrl: true, shift: true, alt: true, code: 'F5' },
+  // Not an F-key: Ctrl+Alt+F1…F12 switches text consoles on Linux, and
+  // laptops need Fn for F-keys.
+  combo: { ctrl: true, shift: true, alt: true, code: 'KeyK' },
   size: 80,
   enabled: { normal: true, colorful: true, funky: true, animated: true },
   mode: 'normal',
@@ -552,6 +554,9 @@ async function loadState() {
       settings = { ...structuredClone(DEFAULT_SETTINGS), ...s.settings };
       settings.enabled = { ...DEFAULT_SETTINGS.enabled, ...s.settings.enabled };
       settings.combo = { ...DEFAULT_SETTINGS.combo, ...s.settings.combo };
+      // The old default (Ctrl+Shift+Alt+F5) switched consoles on Linux.
+      const c = settings.combo;
+      if (c.ctrl && c.shift && c.alt && c.code === 'F5') settings.combo = { ...DEFAULT_SETTINGS.combo };
       const f = s.settings.fonts || {};
       settings.fonts = {
         normal: hasFont(f.normal) ? f.normal : DEFAULT_FONTS.normal,
@@ -686,6 +691,10 @@ function onRecordKey(e) {
   }
   if (modCount < 2 || !RECORDABLE.test(e.code)) {
     $('recorder-live').textContent = 'Hold two of Ctrl / Shift / Alt first';
+    return;
+  }
+  if (mods.ctrl && mods.alt && /^F\d+$/.test(e.code)) {
+    $('recorder-live').textContent = 'Ctrl + Alt + F-keys switch screens on Linux. Pick another key.';
     return;
   }
   settings.combo = { ...mods, code: e.code };

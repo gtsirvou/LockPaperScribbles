@@ -21,7 +21,8 @@ on the computer. Only a secret key combination gets back out.
 - **Linux X11:** keyboard and pointer are grabbed by the window (pointer confined).
 - **Linux Wayland:** best effort (fullscreen + keep above + grab attempt);
   parent mode shows a warning that some system shortcuts can't be blocked.
-- **Exit:** Ctrl+Shift+Alt+F5 by default; parents can record another combo
+- **Exit:** Ctrl+Shift+Alt+K by default (until v0.1.2 it was F5, which
+  switches text consoles on Linux; saved settings with F5 switch over); parents can record another combo
   (at least two of Ctrl/Shift/Alt plus a key). No PIN, no backdoor: if the combo
   is forgotten, Ctrl+Alt+Del / a text console is the way out. If the app dies,
   the OS drops the hook and grabs automatically.

@@ -8,7 +8,7 @@ else on the computer.
 ## What it does
 
 - **Safe Kid Mode:** the kid can't switch apps, close the window or open
-  menus. A grown-up leaves Kid Mode with **Ctrl + Shift + Alt + F5** (you can
+  menus. A grown-up leaves Kid Mode with **Ctrl + Shift + Alt + K** (you can
   change these keys).
 - **Four writing styles**, picked with big buttons the kid can press:
   - **Normal:** plain letters
@@ -45,7 +45,7 @@ These links always get the newest version. Older versions and release notes
 are on the [Releases page](https://github.com/gtsirvou/LockPaperScribbles/releases).
 
 Then click **Start Kid Mode** and hand over the keyboard. To get out, press
-**Ctrl + Shift + Alt + F5**.
+**Ctrl + Shift + Alt + K**.
 
 > Forgot the exit keys? Press **Ctrl + Alt + Del**, open **Task Manager** and
 > end **LockPaperScribbles**. Nothing is lost: the page saves as the kid types.

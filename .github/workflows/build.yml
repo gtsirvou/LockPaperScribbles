@@ -117,7 +117,7 @@ jobs:
 
           **Linux:** download \`LockPaperScribbles-x86_64.AppImage\`, allow it to run as a program (right-click → Properties → Permissions), then double-click it.
 
-          Click **Start Kid Mode**; leave it with **Ctrl + Shift + Alt + F5**.
+          Click **Start Kid Mode**; leave it with **Ctrl + Shift + Alt + K**.
 
           How these files are built and signed: [Code signing policy]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/CODE_SIGNING_POLICY.md)
 
