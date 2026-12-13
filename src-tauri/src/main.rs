@@ -61,12 +61,20 @@ fn lock_kid(app: AppHandle, combo: Combo, allow_layout: Option<bool>) -> Result<
     if LOCKED.swap(true, Ordering::SeqCst) {
         return Ok(LockReport { level: "full", notes: vec![] });
     }
+    let step = |m: &str| {
+        if cfg!(target_os = "linux") && std::env::var_os("W4K_DEBUG").is_some() {
+            eprintln!("[w4k lock] {m}");
+        }
+    };
     if !skipped("topmost") {
+        step("set_always_on_top");
         let _ = win.set_always_on_top(true);
     }
     if !skipped("fullscreen") {
+        step("set_fullscreen");
         let _ = win.set_fullscreen(true);
     }
+    step("set_focus");
     let _ = win.set_focus();
     Ok(lock::engage(&app, &win, &combo, allow_layout.unwrap_or(true)))
 }

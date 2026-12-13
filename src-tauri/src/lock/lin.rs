@@ -17,6 +17,13 @@ use tauri::{AppHandle, Emitter, WebviewWindow};
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static WARNED: AtomicBool = AtomicBool::new(false);
 
+/// W4K_DEBUG=1: print each lock step to stderr (Linux).
+fn dbg(msg: &str) {
+    if std::env::var_os("W4K_DEBUG").is_some() {
+        eprintln!("[w4k lock] {msg}");
+    }
+}
+
 /// `_allow_layout`: language switching is up to the desktop here. Switch keys
 /// set up in X itself (XKB options such as grp:alt_shift_toggle) still work
 /// during the grab; desktop shortcuts like GNOME's Super+Space do not.
@@ -28,6 +35,7 @@ pub fn engage(app: &AppHandle, window: &WebviewWindow, _combo: &Combo, _allow_la
 
     let window = window.clone();
     let app2 = app.clone();
+    dbg(&format!("engage: session={session}"));
     let _ = app.run_on_main_thread(move || {
         grab(&app2, &window);
         // Re-grab every second: grabs are lost when the window is
@@ -53,11 +61,22 @@ fn grab(app: &AppHandle, window: &WebviewWindow) {
         return;
     }
     let Ok(gtk_win) = window.gtk_window() else { return };
-    gtk_win.set_keep_above(true);
-    gtk_win.present();
+    if !crate::skipped("keepabove") {
+        dbg("set_keep_above");
+        gtk_win.set_keep_above(true);
+    }
+    if !crate::skipped("present") {
+        dbg("present");
+        gtk_win.present();
+    }
+    if crate::skipped("grab") {
+        return;
+    }
     let Some(gdk_win) = gtk_win.window() else { return };
     let Some(seat) = gdk_win.display().default_seat() else { return };
+    dbg("seat.grab");
     let status = seat.grab(&gdk_win, gdk::SeatCapabilities::ALL, true, None, None, None);
+    dbg(&format!("seat.grab -> {status:?}"));
     if status != gdk::GrabStatus::Success && !WARNED.swap(true, Ordering::SeqCst) {
         let _ = app.emit(
             "lock-note",
