@@ -1,0 +1,134 @@
+# Builds the Windows exe and the Linux AppImage on GitHub's machines.
+# - Every push to main (and "Run workflow" by hand): build both, keep them as
+#   downloadable workflow artifacts for a few days.
+# - A tag like v0.1.0: build both, then publish a GitHub Release with the two
+#   files, SHA-256 checksums and a build attestation (proof the files were
+#   built here from this commit; check with `gh attestation verify`).
+#
+# The repository uses Git's SHA-256 format, so the code is fetched with a
+# plain `git clone` (which detects the format) instead of actions/checkout.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Get the code
+        shell: bash
+        run: |
+          git clone --no-tags --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          echo "commit: $(git rev-parse HEAD) (format $(git rev-parse --show-object-format))"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "::error::checked-out commit differs from $GITHUB_SHA"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npx tauri build --no-bundle
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp src-tauri/target/release/words4kids.exe dist/words4kids.exe
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/words4kids.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    # The oldest supported Ubuntu, so the AppImage runs on as many distros as possible.
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Get the code
+        run: |
+          git clone --no-tags --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          echo "commit: $(git rev-parse HEAD) (format $(git rev-parse --show-object-format))"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "::error::checked-out commit differs from $GITHUB_SHA"; exit 1; }
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev \
+            librsvg2-dev patchelf build-essential file
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        run: npm ci
+      - name: Build
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          NO_STRIP: true
+        run: npx tauri build --bundles appimage
+      - name: Collect
+        run: |
+          mkdir -p dist
+          cp src-tauri/target/release/bundle/appimage/*.AppImage dist/words4kids-x86_64.AppImage
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/words4kids-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # create the release
+      id-token: write       # sign the attestation
+      attestations: write   # store the attestation
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum words4kids.exe words4kids-x86_64.AppImage > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/words4kids.exe
+            dist/words4kids-x86_64.AppImage
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          **Windows:** download \`words4kids.exe\` and double-click it. If Windows says it "protected your PC", click **More info → Run anyway** (the app isn't signed yet).
+
+          **Linux:** download \`words4kids-x86_64.AppImage\`, allow it to run as a program (right-click → Properties → Permissions), then double-click it.
+
+          Click **Start Kid Mode**; leave it with **Ctrl + Shift + Alt + F5**.
+
+          ### Check your download (optional)
+
+          These files were built by GitHub Actions from commit \`$GITHUB_SHA\`. SHA-256 checksums:
+
+          \`\`\`
+          $(cat dist/SHA256SUMS.txt)
+          \`\`\`
+
+          With the GitHub CLI you can also verify where a file was built:
+          \`gh attestation verify words4kids.exe --repo $GITHUB_REPOSITORY\`
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/words4kids.exe dist/words4kids-x86_64.AppImage dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --title "words4kids $GITHUB_REF_NAME" --notes-file notes.md
