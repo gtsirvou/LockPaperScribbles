@@ -18,10 +18,10 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static WARNED: AtomicBool = AtomicBool::new(false);
 static FOCUS_HOOKED: AtomicBool = AtomicBool::new(false);
 
-/// W4K_DEBUG=1: print each lock step to stderr (Linux).
+/// LPS_DEBUG=1: print each lock step to stderr (Linux).
 fn dbg(msg: &str) {
-    if std::env::var_os("W4K_DEBUG").is_some() {
-        eprintln!("[w4k lock] {msg}");
+    if std::env::var_os("LPS_DEBUG").is_some() {
+        eprintln!("[lps lock] {msg}");
     }
 }
 

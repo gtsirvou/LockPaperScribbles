@@ -36,7 +36,7 @@ struct PlatformInfo {
     /// "windows", "x11", "wayland" or "other".
     session: String,
     notes: Vec<String>,
-    /// Testing aid: start Kid Mode at launch when W4K_AUTOLOCK is set.
+    /// Testing aid: start Kid Mode at launch when LPS_AUTOLOCK is set.
     autolock: bool,
     keylock: bool,
 }
@@ -48,13 +48,13 @@ fn platform_info() -> PlatformInfo {
         os: std::env::consts::OS,
         notes: lock::platform_notes(&session),
         session,
-        autolock: std::env::var_os("W4K_AUTOLOCK").is_some(),
+        autolock: std::env::var_os("LPS_AUTOLOCK").is_some(),
         // The web engine's own fullscreen + Keyboard Lock is what stops the
         // Win key on Windows (WebView2). WebKitGTK on Linux aborts when the
         // page goes fullscreen on top of the fullscreen window, so it's
-        // Windows only; W4K_FORCE_KEYLOCK=1 turns it on elsewhere for testing.
+        // Windows only; LPS_FORCE_KEYLOCK=1 turns it on elsewhere for testing.
         keylock: !skipped("keylock")
-            && (cfg!(windows) || std::env::var_os("W4K_FORCE_KEYLOCK").is_some()),
+            && (cfg!(windows) || std::env::var_os("LPS_FORCE_KEYLOCK").is_some()),
     }
 }
 
@@ -67,8 +67,8 @@ fn lock_kid(app: AppHandle, combo: Combo, allow_layout: Option<bool>) -> Result<
         return Ok(LockReport { level: "full", notes: vec![] });
     }
     let step = |m: &str| {
-        if cfg!(target_os = "linux") && std::env::var_os("W4K_DEBUG").is_some() {
-            eprintln!("[w4k lock] {m}");
+        if cfg!(target_os = "linux") && std::env::var_os("LPS_DEBUG").is_some() {
+            eprintln!("[lps lock] {m}");
         }
     };
     if !skipped("topmost") {
@@ -84,10 +84,10 @@ fn lock_kid(app: AppHandle, combo: Combo, allow_layout: Option<bool>) -> Result<
     Ok(lock::engage(&app, &win, &combo, allow_layout.unwrap_or(true)))
 }
 
-/// Troubleshooting: W4K_SKIP=topmost,fullscreen,keylock leaves out parts of
+/// Troubleshooting: LPS_SKIP=topmost,fullscreen,keylock leaves out parts of
 /// Kid Mode, to find which one causes a problem.
 pub fn skipped(part: &str) -> bool {
-    std::env::var("W4K_SKIP").map_or(false, |v| v.split(',').any(|p| p.trim() == part))
+    std::env::var("LPS_SKIP").map_or(false, |v| v.split(',').any(|p| p.trim() == part))
 }
 
 #[tauri::command]
@@ -95,7 +95,7 @@ fn unlock_kid(app: AppHandle) {
     unlock(&app);
 }
 
-/// Lets the page add a line to the W4K_DEBUG log.
+/// Lets the page add a line to the LPS_DEBUG log.
 #[tauri::command]
 fn debug_note(msg: String) {
     lock::debug_note(&format!("page: {msg}"));
@@ -126,6 +126,8 @@ fn main() {
         }
     }
 
+    storage::migrate_old_data();
+
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             platform_info,
@@ -150,5 +152,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running words4kids");
+        .expect("error while running lockpaperscribbles");
 }

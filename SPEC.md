@@ -1,4 +1,4 @@
-# words4kids — spec (v0.1)
+# LockPaperScribbles — spec (v0.1)
 
 A writing app for small kids. A parent starts **Kid Mode**, the app takes over the
 screen, and the kid can mash the keyboard and mouse without reaching anything else
@@ -9,8 +9,8 @@ on the computer. Only a secret key combination gets back out.
 - Tauri 2: plain HTML/CSS/JS frontend (no bundler), Rust core for the lock.
 - Shipped as a **portable Windows .exe** (needs WebView2, built into Windows 10/11)
   and a **Linux AppImage**.
-- Data (page + settings) in the user profile: `%APPDATA%\words4kids` on Windows,
-  `~/.local/share/words4kids` on Linux.
+- Data (page + settings) in the user profile: `%APPDATA%\LockPaperScribbles` on Windows,
+  `~/.local/share/LockPaperScribbles` on Linux.
 
 ## Kid Mode lock
 - Fullscreen, always on top, window cannot be closed.

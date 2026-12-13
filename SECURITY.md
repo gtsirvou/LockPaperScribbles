@@ -1,6 +1,6 @@
 # Security policy
 
-words4kids locks the keyboard and mouse while Kid Mode is on, so it has to be
+LockPaperScribbles locks the keyboard and mouse while Kid Mode is on, so it has to be
 trustworthy. What it does and doesn't do is described under
 [Security & privacy](README.md#security--privacy) in the README.
 

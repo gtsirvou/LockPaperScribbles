@@ -6,7 +6,7 @@
    when the file can't be used.
    WOFF2 isn't supported: it needs a Brotli decoder the app doesn't carry. */
 
-window.W4K_parseFont = (function () {
+window.LPS_parseFont = (function () {
   const tag = (v, o) => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3));
 
   /** tag -> DataView of each table we need, from a plain TrueType/OpenType font

@@ -1,6 +1,6 @@
 //! Saves the page and settings as one JSON file in the user's profile:
-//! `%APPDATA%\words4kids\state.json` on Windows,
-//! `~/.local/share/words4kids/state.json` on Linux.
+//! `%APPDATA%\LockPaperScribbles\state.json` on Windows,
+//! `~/.local/share/LockPaperScribbles/state.json` on Linux.
 
 use std::fs;
 use std::path::PathBuf;
@@ -8,7 +8,33 @@ use std::path::PathBuf;
 fn data_dir() -> PathBuf {
     dirs::data_dir()
         .unwrap_or_else(std::env::temp_dir)
-        .join("words4kids")
+        .join("LockPaperScribbles")
+}
+
+/// The app used to be called words4kids. On the first start under the new
+/// name, copy the old page, settings and added fonts across (the old folder
+/// is left as it was, as a backup).
+pub fn migrate_old_data() {
+    let Some(base) = dirs::data_dir() else { return };
+    let _ = copy_old_data(&base.join("words4kids"), &base.join("LockPaperScribbles"));
+}
+
+fn copy_old_data(old: &std::path::Path, new: &std::path::Path) -> std::io::Result<bool> {
+    if new.join("state.json").exists() || !old.join("state.json").is_file() {
+        return Ok(false);
+    }
+    fs::create_dir_all(new.join("fonts"))?;
+    if let Ok(entries) = fs::read_dir(old.join("fonts")) {
+        for e in entries.flatten() {
+            let to = new.join("fonts").join(e.file_name());
+            if e.path().is_file() && !to.exists() {
+                fs::copy(e.path(), to)?;
+            }
+        }
+    }
+    // The page last, so an interrupted copy is simply tried again next start.
+    fs::copy(old.join("state.json"), new.join("state.json"))?;
+    Ok(true)
 }
 
 #[tauri::command]
@@ -148,5 +174,22 @@ mod tests {
         assert_eq!(percent_decode("%CE%93%CE%B5%CE%B9%CE%AC%20x.ttf"), "Γειά x.ttf");
         assert_eq!(percent_decode("100%"), "100%");
         assert_eq!(percent_decode("a%2"), "a%2");
+    }
+
+    #[test]
+    fn copies_old_data_once() {
+        let root = std::env::temp_dir().join(format!("lps-migrate-{}", std::process::id()));
+        let (old, new) = (root.join("words4kids"), root.join("LockPaperScribbles"));
+        fs::create_dir_all(old.join("fonts")).unwrap();
+        fs::write(old.join("state.json"), "OLD").unwrap();
+        fs::write(old.join("fonts").join("a.ttf"), "F").unwrap();
+        assert!(copy_old_data(&old, &new).unwrap());
+        assert_eq!(fs::read_to_string(new.join("state.json")).unwrap(), "OLD");
+        assert!(new.join("fonts").join("a.ttf").is_file());
+        assert!(old.join("state.json").is_file(), "old folder is kept");
+        fs::write(new.join("state.json"), "NEW").unwrap();
+        assert!(!copy_old_data(&old, &new).unwrap(), "never overwrites");
+        assert_eq!(fs::read_to_string(new.join("state.json")).unwrap(), "NEW");
+        let _ = fs::remove_dir_all(&root);
     }
 }

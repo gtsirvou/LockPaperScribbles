@@ -1,7 +1,7 @@
 'use strict';
 
 /* ================================================================
-   words4kids — frontend
+   LockPaperScribbles — frontend
    Runs inside Tauri; also runs in a plain browser as a preview
    (nothing is locked there and the page is kept in localStorage).
    ================================================================ */
@@ -32,14 +32,14 @@ async function previewInvoke(cmd, args, opts) {
       const list = [];
       for (const pkg of ['caveat', 'lobster', 'pacifico', 'comfortaa']) {
         const path = `/node_modules/@fontsource/${pkg}/files/${pkg}-latin-400-normal.woff`;
-        const info = await window.W4K_parseFont(await (await fetch(path)).arrayBuffer());
+        const info = await window.LPS_parseFont(await (await fetch(path)).arrayBuffer());
         list.push({ path, family: info.family, ranges: info.ranges });
       }
       return list;
     }
     case 'system_font_read': return (await fetch(args.path)).arrayBuffer();
-    case 'load_state': return localStorage.getItem('words4kids');
-    case 'save_state': localStorage.setItem('words4kids', args.data); return;
+    case 'load_state': return localStorage.getItem('lockpaperscribbles');
+    case 'save_state': localStorage.setItem('lockpaperscribbles', args.data); return;
     case 'platform_info':
       return { os: 'browser', session: 'other', notes: ['Browser preview: Kid Mode does not lock anything here.'] };
     case 'lock_kid':
@@ -67,8 +67,8 @@ const PALETTE = [
 // FONTS = [{ family, langs: [lang id], ranges: [[from, to] code points] }].
 // Fonts the parent adds join this list at startup (see loadUserFonts), with
 // `user: true`, `file` (its name in the fonts folder) and `face` (FontFace).
-const FONTS = window.W4K_FONTS || [];
-const LANGS = window.W4K_LANGS || [];
+const FONTS = window.LPS_FONTS || [];
+const LANGS = window.LPS_LANGS || [];
 const fontByName = new Map(FONTS.map(f => [f.family, f]));
 const hasFont = family => fontByName.has(family);
 const fontCovers = (f, cp) => f.ranges.some(([a, b]) => cp >= a && cp <= b);
@@ -952,8 +952,8 @@ function closeFontPanel() {
 }
 
 // ---------- Fonts the parent adds ----------
-// Saved as plain files in the app's data folder (%APPDATA%\words4kids\fonts
-// or ~/.local/share/words4kids/fonts) and loaded at every start.
+// Saved as plain files in the app's data folder (%APPDATA%\LockPaperScribbles\fonts
+// or ~/.local/share/LockPaperScribbles/fonts) and loaded at every start.
 const MAX_FONT_BYTES = 40 * 1024 * 1024;
 
 /** A family name for CSS that no other font in the list uses. */
@@ -968,7 +968,7 @@ function uniqueFamily(name) {
 
 /** Checks a font file and loads it into the page (not yet in the list). */
 async function makeUserFont(buf, fileName) {
-  const info = await window.W4K_parseFont(buf);
+  const info = await window.LPS_parseFont(buf);
   // It must draw letters, not only symbols.
   const wanted = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' + LANGS.map(l => l.sample).join('');
   const drawn = [...wanted].filter(ch => fontCovers(info, ch.codePointAt(0))).length;
@@ -1127,7 +1127,7 @@ async function loadPreview(sf, els) {
   let face = browse.previews.get(sf.path);
   if (!face) {
     const buf = await invoke('system_font_read', { path: sf.path });
-    face = new FontFace(`w4k-preview-${browse.previews.size}`, buf);
+    face = new FontFace(`lps-preview-${browse.previews.size}`, buf);
     browse.previews.set(sf.path, face);
     await face.load();
     document.fonts.add(face);
@@ -1609,5 +1609,5 @@ listen('lock-note', ev => {
   renderAll();
   await classifyFonts();
   updateFontSummaries();
-  if (platformNotes.autolock) startKidMode(); // testing aid (W4K_AUTOLOCK)
+  if (platformNotes.autolock) startKidMode(); // testing aid (LPS_AUTOLOCK)
 })();

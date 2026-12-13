@@ -36,4 +36,4 @@ jobs:
           npm ci
           npx tauri build --no-bundle
       - name: Run Kid Mode under Sway
-        run: bash scripts/wayland-test.sh src-tauri/target/release/words4kids
+        run: bash scripts/wayland-test.sh src-tauri/target/release/lockpaperscribbles

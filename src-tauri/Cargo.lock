@@ -1904,6 +1904,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "lockpaperscribbles"
+version = "0.1.1"
+dependencies = [
+ "dirs 5.0.1",
+ "gtk",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "ttf-parser",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4654,20 +4668,6 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
-
-[[package]]
-name = "words4kids"
-version = "0.1.1"
-dependencies = [
- "dirs 5.0.1",
- "gtk",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "ttf-parser",
- "windows-sys 0.59.0",
-]
 
 [[package]]
 name = "writeable"

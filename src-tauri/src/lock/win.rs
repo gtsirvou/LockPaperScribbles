@@ -80,7 +80,7 @@ pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo, allow_layo
     }
 
     let hooked = if crate::skipped("hook") {
-        debug_log("hook skipped (W4K_SKIP)");
+        debug_log("hook skipped (LPS_SKIP)");
         true
     } else {
         match start_helper(app, mods, vk, allow_layout) {
@@ -226,17 +226,17 @@ unsafe fn watch_foreground() {
     }
 }
 
-/// Set W4K_DEBUG=1 to log hook activity to %TEMP%\words4kids-debug.log.
+/// Set LPS_DEBUG=1 to log hook activity to %TEMP%\LockPaperScribbles-debug.log.
 /// Lines go to a writer thread: the hook must never wait on file I/O, or
 /// Windows skips it and the key gets through.
 pub fn debug_log(msg: &str) {
     static TX: OnceLock<Option<Mutex<std::sync::mpsc::Sender<String>>>> = OnceLock::new();
     let tx = TX.get_or_init(|| {
-        std::env::var_os("W4K_DEBUG")?;
+        std::env::var_os("LPS_DEBUG")?;
         let (tx, rx) = std::sync::mpsc::channel::<String>();
         let who = if std::env::args().nth(1).as_deref() == Some("--kid-hook") { "helper" } else { "app" };
         std::thread::spawn(move || {
-            let path = std::env::temp_dir().join("words4kids-debug.log");
+            let path = std::env::temp_dir().join("LockPaperScribbles-debug.log");
             for line in rx {
                 // Opened per line, as the app and the helper share the file.
                 if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
@@ -254,7 +254,7 @@ pub fn debug_log(msg: &str) {
 }
 
 /// Entry point of the helper process:
-/// `words4kids --kid-hook <mods> <vk> <allow language switch: 0|1>`.
+/// `lockpaperscribbles --kid-hook <mods> <vk> <allow language switch: 0|1>`.
 /// Returns when the app closes our stdin.
 pub fn helper_main(args: &[String]) {
     let mods: u8 = args.first().and_then(|a| a.parse().ok()).unwrap_or(0);

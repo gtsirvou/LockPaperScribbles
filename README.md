@@ -1,4 +1,4 @@
-# words4kids
+# LockPaperScribbles
 
 A playful writing app for small kids. A grown-up starts **Kid Mode**, and the
 app takes over the screen: the kid can bash away at the keyboard and mouse and
@@ -33,13 +33,13 @@ else on the computer.
 
 ## Run it
 
-**Windows:** download `words4kids.exe` from the
-[Releases page](https://github.com/gtsirvou/words4kids/releases) and
+**Windows:** download `LockPaperScribbles.exe` from the
+[Releases page](https://github.com/gtsirvou/LockPaperScribbles/releases) and
 double-click it. If Windows says it "protected your PC", click **More info →
 Run anyway** (the app isn't signed yet).
 
 **Linux (still testing):** download the `.AppImage` file from the
-[Releases page](https://github.com/gtsirvou/words4kids/releases), right-click
+[Releases page](https://github.com/gtsirvou/LockPaperScribbles/releases), right-click
 it → **Properties → Permissions** → tick **Allow executing as program**, then
 double-click it.
 
@@ -47,11 +47,11 @@ Then click **Start Kid Mode** and hand over the keyboard. To get out, press
 **Ctrl + Shift + Alt + F5**.
 
 > Forgot the exit keys? Press **Ctrl + Alt + Del**, open **Task Manager** and
-> end **words4kids**. Nothing is lost: the page saves as the kid types.
+> end **LockPaperScribbles**. Nothing is lost: the page saves as the kid types.
 
 ## Donations
 
-words4kids is free. If it makes your kids happy and you'd like to support it,
+LockPaperScribbles is free. If it makes your kids happy and you'd like to support it,
 you can chip in here:
 
 <!-- TODO: put the donation link here -->
@@ -68,8 +68,8 @@ it to use the app. The full design is in [SPEC.md](SPEC.md).
 
 ### Where things are saved
 
-The page and settings are saved in `%APPDATA%\words4kids` (Windows) or
-`~/.local/share/words4kids` (Linux). The Windows exe is portable and needs
+The page and settings are saved in `%APPDATA%\LockPaperScribbles` (Windows) or
+`~/.local/share/LockPaperScribbles` (Linux). The Windows exe is portable and needs
 WebView2, which ships with Windows 10 and 11. On Linux, use an X11/Xorg session
 for the strongest lock.
 
@@ -80,7 +80,7 @@ for the strongest lock.
   media/browser keys; the mouse can't leave the window
   and the app takes focus back if something else grabs it. Ctrl+Alt+Del and Win+L
   can't be blocked (Windows reserves them). The key blocking runs in a hidden
-  second copy of `words4kids.exe` (Windows doesn't pass key presses to a hook
+  second copy of `lockpaperscribbles.exe` (Windows doesn't pass key presses to a hook
   inside the app while the app is in front); it exits with the app, even after
   a crash.
 - **Keyboard language:** with "Kid can switch keyboard language" ticked (the
@@ -106,9 +106,9 @@ wipe the page.
 
 Environment variables (Windows):
 
-- `W4K_DEBUG=1` logs every key the lock sees to `%TEMP%\words4kids-debug.log`.
-- `W4K_AUTOLOCK=1` starts Kid Mode at launch.
-- `W4K_SKIP=hook,enforce,keylock,fullscreen,topmost` leaves out parts of Kid
+- `LPS_DEBUG=1` logs every key the lock sees to `%TEMP%\LockPaperScribbles-debug.log`.
+- `LPS_AUTOLOCK=1` starts Kid Mode at launch.
+- `LPS_SKIP=hook,enforce,keylock,fullscreen,topmost` leaves out parts of Kid
   Mode (the key-blocking helper, focus/mouse keeping, the web engine's key
   capture, fullscreen, always-on-top), to find which one causes a problem.
 
@@ -139,23 +139,23 @@ what the app does and doesn't do.
   that only allows the app's own files and its messages to its Rust side.
   Remote scripts, images, fonts and connections are refused, and so is `eval`.
 - **Keys are blocked, never kept.** On Windows the key filter (a low-level
-  keyboard hook) runs in a hidden second copy of `words4kids.exe` that starts
+  keyboard hook) runs in a hidden second copy of `lockpaperscribbles.exe` that starts
   with Kid Mode and exits when Kid Mode ends, the app closes, or the app
   crashes. For each key it only decides "block or let through"; the only things
   it tells the app are "the exit keys were pressed" and "switch the keyboard
   language". Letters reach the page through the normal window, like in any app.
   On Linux the app grabs the keyboard and pointer through GTK (X11) instead.
   Outside Kid Mode there is no hook and no grab.
-- **The debug log is off unless you switch it on.** Started with `W4K_DEBUG=1`,
+- **The debug log is off unless you switch it on.** Started with `LPS_DEBUG=1`,
   the app writes the code of every key the lock sees to
-  `%TEMP%\words4kids-debug.log`, which reveals what was typed. Use it only for
+  `%TEMP%\LockPaperScribbles-debug.log`, which reveals what was typed. Use it only for
   troubleshooting and delete the file afterwards.
 - **What it stores, and where:** the page and settings in `state.json`, and
-  fonts you added in `fonts/`, inside `%APPDATA%\words4kids` (Windows) or
-  `~/.local/share/words4kids` (Linux). The built-in web engine also keeps its
-  own working folder (caches; about 30 MB) in `%LOCALAPPDATA%\com.words4kids.app`
-  (Windows) or `~/.local/share/com.words4kids.app` and
-  `~/.cache/com.words4kids.app` (Linux). Nothing else is written, except the
+  fonts you added in `fonts/`, inside `%APPDATA%\LockPaperScribbles` (Windows) or
+  `~/.local/share/LockPaperScribbles` (Linux). The built-in web engine also keeps its
+  own working folder (caches; about 30 MB) in `%LOCALAPPDATA%\com.lockpaperscribbles.app`
+  (Windows) or `~/.local/share/com.lockpaperscribbles.app` and
+  `~/.cache/com.lockpaperscribbles.app` (Linux). Nothing else is written, except the
   debug log above. To remove the app, delete the exe (or AppImage) and those
   folders.
 - **What it reads:** its own data folder, font files you pick, and, for
@@ -168,7 +168,7 @@ what the app does and doesn't do.
 - **Built in the open.** Release files are built by GitHub Actions from the
   public source (`.github/workflows/build.yml`), not on anyone's PC. Each
   release lists SHA-256 checksums and has a build attestation; with the GitHub
-  CLI, `gh attestation verify words4kids.exe --repo gtsirvou/words4kids` shows
+  CLI, `gh attestation verify LockPaperScribbles.exe --repo gtsirvou/LockPaperScribbles` shows
   which commit and workflow built the file.
 - **Unsigned for now.** Windows SmartScreen will say "unknown publisher", and
   some antivirus tools may be wary of a keyboard hook. Build it yourself from
@@ -207,8 +207,8 @@ the Normal font, then Noto Sans (Georgian, Armenian, Ethiopic versions too).
   files from anywhere.
 
 Either way the app checks the font (`src/fontparse.js` reads its name and
-which letters it has), copies it to `%APPDATA%\words4kids\fonts` (Linux:
-`~/.local/share/words4kids/fonts`) and loads it at every start, so it keeps
+which letters it has), copies it to `%APPDATA%\LockPaperScribbles\fonts` (Linux:
+`~/.local/share/LockPaperScribbles/fonts`) and loads it at every start, so it keeps
 working even if it's later uninstalled from the PC. Added fonts are listed
 first, ticked for Funky, and get the same language boxes and Thick/Thin
 sorting; **Remove** (click twice) deletes the copy. WOFF2, symbol-only fonts
@@ -230,7 +230,7 @@ Git's SHA-256 format, so cloning needs Git 2.42 or newer.
 ```sh
 npm install
 npm run dev            # run with hot reload
-npm run build          # Windows: portable exe in src-tauri/target/release/words4kids.exe
+npm run build          # Windows: portable exe in src-tauri/target/release/lockpaperscribbles.exe
 npm run build:linux    # Linux: AppImage in src-tauri/target/release/bundle/appimage/
 ```
 

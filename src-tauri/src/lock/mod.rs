@@ -5,7 +5,7 @@ mod lin;
 #[cfg(windows)]
 pub mod win;
 
-/// Writes a line to the W4K_DEBUG log (Windows only; a no-op elsewhere).
+/// Writes a line to the LPS_DEBUG log (Windows only; a no-op elsewhere).
 pub fn debug_note(_msg: &str) {
     #[cfg(windows)]
     win::debug_log(_msg);

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds the words4kids AppImage on Linux.
+# Builds the LockPaperScribbles AppImage on Linux.
 # Usage (from the project folder):  bash scripts/build-linux.sh
 # Everything it prints also goes to build-linux.log.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 exec > >(tee build-linux.log) 2>&1
 
-echo "== words4kids Linux build =="
+echo "== LockPaperScribbles Linux build =="
 echo "System: $(uname -srm)"
 [ -r /etc/os-release ] && . /etc/os-release && echo "Distro: ${PRETTY_NAME:-unknown}"
 echo "Session: ${XDG_SESSION_TYPE:-unknown}"

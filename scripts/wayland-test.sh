@@ -27,7 +27,7 @@ run_case() {
   local name="$1" skip="$2"
   export HOME="$(mktemp -d)"
   local log="$HOME/out.log"
-  W4K_AUTOLOCK=1 W4K_DEBUG=1 W4K_SKIP="$skip" \
+  LPS_AUTOLOCK=1 LPS_DEBUG=1 LPS_SKIP="$skip" \
     timeout -s TERM 25 dbus-run-session -- "$APP" > "$log" 2>&1
   local code=$?
   local verdict="survived 25 s"
@@ -35,7 +35,7 @@ run_case() {
   echo "=== $name: $verdict"; cat "$log"
   echo "::notice title=$name: $verdict::$(grep -v 'Fontconfig' "$log" | tail -n 25 | esc)"
   if [ "$code" -ne 124 ]; then
-    HOME="$(mktemp -d)" W4K_AUTOLOCK=1 W4K_SKIP="$skip" timeout 60 dbus-run-session -- \
+    HOME="$(mktemp -d)" LPS_AUTOLOCK=1 LPS_SKIP="$skip" timeout 60 dbus-run-session -- \
       gdb -q -batch -ex run -ex 'bt 40' --args "$APP" > "$HOME.gdb" 2>&1
     echo "--- backtrace"; cat "$HOME.gdb"
     echo "::warning title=$name backtrace::$(grep -E '^#|signal|Thread .* received|abort|Error' "$HOME.gdb" | head -n 45 | esc)"

@@ -40,12 +40,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p dist
-          cp src-tauri/target/release/words4kids.exe dist/words4kids.exe
+          cp src-tauri/target/release/lockpaperscribbles.exe dist/LockPaperScribbles.exe
           ls -l dist
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/words4kids.exe
+          path: dist/LockPaperScribbles.exe
           if-no-files-found: error
           retention-days: 7
 
@@ -76,12 +76,12 @@ jobs:
       - name: Collect
         run: |
           mkdir -p dist
-          cp src-tauri/target/release/bundle/appimage/*.AppImage dist/words4kids-x86_64.AppImage
+          cp src-tauri/target/release/bundle/appimage/*.AppImage dist/LockPaperScribbles-x86_64.AppImage
           ls -l dist
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: dist/words4kids-x86_64.AppImage
+          path: dist/LockPaperScribbles-x86_64.AppImage
           if-no-files-found: error
           retention-days: 7
 
@@ -101,21 +101,21 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: |
-          sha256sum words4kids.exe words4kids-x86_64.AppImage > SHA256SUMS.txt
+          sha256sum LockPaperScribbles.exe LockPaperScribbles-x86_64.AppImage > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
-            dist/words4kids.exe
-            dist/words4kids-x86_64.AppImage
+            dist/LockPaperScribbles.exe
+            dist/LockPaperScribbles-x86_64.AppImage
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<EOF
-          **Windows:** download \`words4kids.exe\` and double-click it. If Windows says it "protected your PC", click **More info → Run anyway** (the app isn't signed yet).
+          **Windows:** download \`LockPaperScribbles.exe\` and double-click it. If Windows says it "protected your PC", click **More info → Run anyway** (the app isn't signed yet).
 
-          **Linux:** download \`words4kids-x86_64.AppImage\`, allow it to run as a program (right-click → Properties → Permissions), then double-click it.
+          **Linux:** download \`LockPaperScribbles-x86_64.AppImage\`, allow it to run as a program (right-click → Properties → Permissions), then double-click it.
 
           Click **Start Kid Mode**; leave it with **Ctrl + Shift + Alt + F5**.
 
@@ -128,7 +128,7 @@ jobs:
           \`\`\`
 
           With the GitHub CLI you can also verify where a file was built:
-          \`gh attestation verify words4kids.exe --repo $GITHUB_REPOSITORY\`
+          \`gh attestation verify LockPaperScribbles.exe --repo $GITHUB_REPOSITORY\`
           EOF
-          gh release create "$GITHUB_REF_NAME" dist/words4kids.exe dist/words4kids-x86_64.AppImage dist/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --title "words4kids $GITHUB_REF_NAME" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" dist/LockPaperScribbles.exe dist/LockPaperScribbles-x86_64.AppImage dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --title "LockPaperScribbles $GITHUB_REF_NAME" --notes-file notes.md
