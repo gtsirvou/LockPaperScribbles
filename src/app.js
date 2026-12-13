@@ -14,8 +14,20 @@ const listen = TAURI
   ? TAURI.event.listen
   : async (name, fn) => { (previewBus[name] ||= []).push(fn); };
 
-async function previewInvoke(cmd, args) {
+// Browser preview only: added fonts live in memory until the tab reloads.
+const previewFonts = new Map();
+
+async function previewInvoke(cmd, args, opts) {
   switch (cmd) {
+    case 'user_fonts': return [...previewFonts.keys()].sort();
+    case 'user_font_read': return previewFonts.get(args.name).slice().buffer;
+    case 'user_font_add': {
+      let name = decodeURIComponent(opts.headers['x-font-name']);
+      for (let n = 2; previewFonts.has(name); n++) name = name.replace(/( \(\d+\))?(\.\w+)$/, ` (${n})$2`);
+      previewFonts.set(name, new Uint8Array(args));
+      return name;
+    }
+    case 'user_font_remove': previewFonts.delete(args.name); return;
     case 'load_state': return localStorage.getItem('words4kids');
     case 'save_state': localStorage.setItem('words4kids', args.data); return;
     case 'platform_info':
@@ -43,11 +55,17 @@ const PALETTE = [
 
 // All bundled OFL fonts and the language groups, from src/fonts/fonts.js:
 // FONTS = [{ family, langs: [lang id], ranges: [[from, to] code points] }].
+// Fonts the parent adds join this list at startup (see loadUserFonts), with
+// `user: true`, `file` (its name in the fonts folder) and `face` (FontFace).
 const FONTS = window.W4K_FONTS || [];
 const LANGS = window.W4K_LANGS || [];
 const fontByName = new Map(FONTS.map(f => [f.family, f]));
 const hasFont = family => fontByName.has(family);
 const fontCovers = (f, cp) => f.ranges.some(([a, b]) => cp >= a && cp <= b);
+/** Language groups whose sample letters all fall in `ranges`. */
+const langsFor = ranges => LANGS
+  .filter(l => [...l.sample].every(ch => fontCovers({ ranges }, ch.codePointAt(0))))
+  .map(l => l.id);
 // After the chosen font, letters it can't draw come from these.
 const FALLBACK_FONTS = '"Noto Sans", "Noto Sans Georgian", "Noto Sans Armenian", ' +
   '"Noto Sans Ethiopic", "Segoe UI", sans-serif';
@@ -434,7 +452,7 @@ const THIN_STROKE = 0.066;
 
 /** Draws a sample in each font and measures its typical stroke width: the
  *  median length of the ink runs along each pixel row. */
-async function classifyFonts() {
+async function classifyFonts(list = FONTS) {
   const sample = 'HOxamnoegd';
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -442,7 +460,7 @@ async function classifyFonts() {
   canvas.height = 260;
   const { width: W, height: H } = canvas;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  for (const f of FONTS) {
+  for (const f of list) {
     await document.fonts.load(`${size}px "${f.family}"`, sample).catch(() => {});
     ctx.clearRect(0, 0, W, H);
     ctx.font = `${size}px "${f.family}"`;
@@ -518,7 +536,8 @@ function secondSample(f) {
 function renderFontGrid() {
   const grid = $('font-grid');
   grid.innerHTML = '';
-  for (const f of FONTS) {
+  const ordered = [...FONTS.filter(f => f.user), ...FONTS.filter(f => !f.user)];
+  for (const f of ordered) {
     if ([...langFilter].some(id => !f.langs.includes(id))) continue;
     const on = settings.fonts.funky.includes(f.family);
     const weight = FONT_WEIGHT.get(f.family) || 'regular';
@@ -537,6 +556,13 @@ function renderFontGrid() {
     name.className = 'name';
     name.textContent = f.family;
     top.append(cb, name);
+    if (f.user) {
+      const added = document.createElement('span');
+      added.className = 'tag added';
+      added.textContent = 'Added';
+      added.title = f.file;
+      top.append(added);
+    }
     if (weight !== 'regular') {
       const tag = document.createElement('span');
       tag.className = `tag ${weight}`;
@@ -555,6 +581,31 @@ function renderFontGrid() {
     radio.checked = settings.fonts.normal === f.family;
     normalLabel.append(radio, ' Normal');
     top.append(spacer, normalLabel);
+    if (f.user) {
+      // Two clicks to remove, so a stray click can't do it.
+      const del = document.createElement('button');
+      del.className = 'small remove';
+      del.tabIndex = -1;
+      del.textContent = 'Remove';
+      del.title = 'Remove this font from the app';
+      let armed = null;
+      del.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!armed) {
+          del.textContent = 'Sure?';
+          del.classList.add('armed');
+          armed = setTimeout(() => {
+            armed = null;
+            del.textContent = 'Remove';
+            del.classList.remove('armed');
+          }, 3000);
+          return;
+        }
+        clearTimeout(armed);
+        removeUserFont(f);
+      });
+      top.append(del);
+    }
 
     const s1 = document.createElement('div');
     s1.className = 's1';
@@ -575,6 +626,12 @@ function renderFontGrid() {
     }
 
     card.append(top, s1, s2, langs);
+    if (f.user && !f.langs.length) {
+      const basic = document.createElement('div');
+      basic.className = 'why basic';
+      basic.textContent = 'Basic letters only: accented letters come from the normal font';
+      card.appendChild(basic);
+    }
     if (unused) {
       const why = document.createElement('div');
       why.className = 'why';
@@ -625,7 +682,116 @@ function openFontPanel() {
 }
 function closeFontPanel() {
   fontPanelOpen = false;
+  setFontStatus([]);
   $('font-panel').hidden = true;
+}
+
+// ---------- Fonts the parent adds ----------
+// Saved as plain files in the app's data folder (%APPDATA%\words4kids\fonts
+// or ~/.local/share/words4kids/fonts) and loaded at every start.
+const MAX_FONT_BYTES = 40 * 1024 * 1024;
+
+/** A family name for CSS that no other font in the list uses. */
+function uniqueFamily(name) {
+  const base = (name.replace(/["\\\u0000-\u001f]/g, '').trim() || 'Added font').slice(0, 60);
+  if (!fontByName.has(base)) return base;
+  for (let n = 1; ; n++) {
+    const candidate = `${base} (added${n > 1 ? ' ' + n : ''})`;
+    if (!fontByName.has(candidate)) return candidate;
+  }
+}
+
+/** Checks a font file and loads it into the page (not yet in the list). */
+async function makeUserFont(buf, fileName) {
+  const info = await window.W4K_parseFont(buf);
+  // It must draw letters, not only symbols.
+  const wanted = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' + LANGS.map(l => l.sample).join('');
+  const drawn = [...wanted].filter(ch => fontCovers(info, ch.codePointAt(0))).length;
+  if (drawn < 20) throw new Error('This font has no letters for the alphabets the app supports.');
+  const family = uniqueFamily(info.family || fileName.replace(/\.[^.]+$/, ''));
+  const face = new FontFace(family, buf);
+  try {
+    await face.load();
+  } catch {
+    throw new Error('This font couldn\'t be loaded; the file may be damaged.');
+  }
+  return { family, langs: langsFor(info.ranges), ranges: info.ranges, user: true,
+           file: fileName, face, source: info.family, glyphs: drawn };
+}
+
+function installUserFont(f) {
+  document.fonts.add(f.face);
+  FONTS.push(f);
+  fontByName.set(f.family, f);
+}
+
+/** Loads the fonts the parent added earlier. Runs before the saved page,
+ *  so letters typed in them keep their font. */
+async function loadUserFonts() {
+  const names = await invoke('user_fonts').catch(() => []);
+  for (const name of names) {
+    try {
+      const buf = await invoke('user_font_read', { name });
+      installUserFont(await makeUserFont(buf, name));
+    } catch (err) {
+      console.warn('added font skipped', name, err);
+      note(`added font skipped: ${name}: ${err.message || err}`);
+    }
+  }
+}
+
+function setFontStatus(lines, bad) {
+  const el = $('font-status');
+  el.hidden = !lines.length;
+  el.className = bad ? 'bad' : '';
+  el.textContent = lines.join(' · ');
+}
+
+async function addFontFiles(files) {
+  const done = [], failed = [];
+  setFontStatus(['Adding…']);
+  for (const file of files) {
+    try {
+      if (file.size > MAX_FONT_BYTES) throw new Error('This file is too big for a font.');
+      const buf = await file.arrayBuffer();
+      const f = await makeUserFont(buf, file.name);
+      const twin = FONTS.find(o => o.user && o.source === f.source &&
+        o.ranges.length === f.ranges.length && o.glyphs === f.glyphs);
+      if (twin) throw new Error(`Already added as ${twin.family}.`);
+      f.file = await invoke('user_font_add', new Uint8Array(buf),
+        { headers: { 'x-font-name': encodeURIComponent(file.name) } });
+      installUserFont(f);
+      await classifyFonts([f]);
+      settings.fonts.funky.push(f.family);
+      done.push(`Added ${f.family}`);
+    } catch (err) {
+      failed.push(`${file.name}: ${err.message || err}`);
+    }
+  }
+  setFontStatus([...done, ...failed], failed.length > 0);
+  renderLangFilters();
+  fontsChanged();
+}
+
+async function removeUserFont(f) {
+  try {
+    await invoke('user_font_remove', { name: f.file });
+  } catch (err) {
+    setFontStatus([`Couldn't remove ${f.family}: ${err.message || err}`], true);
+    return;
+  }
+  document.fonts.delete(f.face);
+  FONTS.splice(FONTS.indexOf(f), 1);
+  fontByName.delete(f.family);
+  settings.fonts.funky = settings.fonts.funky.filter(n => n !== f.family);
+  if (!settings.fonts.funky.length) settings.fonts.funky = [...DEFAULT_FONTS.funky];
+  if (settings.fonts.normal === f.family) settings.fonts.normal = DEFAULT_FONTS.normal;
+  applyNormalFont();
+  // Letters typed in it now use the normal font.
+  renderAll();
+  setFontStatus([`Removed ${f.family}`]);
+  renderLangFilters();
+  fontsChanged();
 }
 
 // ---------- Kid Mode ----------
@@ -768,6 +934,12 @@ for (const [id, key] of [['use-thick', 'useThick'], ['use-thin', 'useThin']]) {
     fontsChanged();
   });
 }
+$('font-add').addEventListener('click', () => $('font-file').click());
+$('font-file').addEventListener('change', e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) addFontFiles(files);
+});
 $('font-reset').addEventListener('click', () => {
   settings.fonts = structuredClone(DEFAULT_FONTS);
   $('use-thick').checked = $('use-thin').checked = true;
@@ -812,6 +984,7 @@ listen('lock-note', ev => {
 
 // ---------- Start ----------
 (async function init() {
+  await loadUserFonts();
   await loadState();
   platformNotes = (await invoke('platform_info').catch(() => null)) || { notes: [] };
   renderNotes(platformNotes.notes || [], platformNotes.session === 'wayland');

@@ -336,3 +336,11 @@ button.danger:hover { background: #c62828; }
 .recorder-box .hint { font-size: 14px; color: #6b6a75; }
 #recorder-live { display: inline-block; min-width: 200px; min-height: 1.6em; font-size: 20px; }
 #recorder-live:empty { display: none; }
+
+/* Fonts the parent added */
+.tag.added { background: #e8f0fe; color: #1a56db; }
+.font-card .remove { font-size: 12px; padding: 2px 8px; }
+.font-card .remove.armed { background: #c62828; color: #fff; border-color: #c62828; }
+.font-card .why.basic { color: #6b6a75; }
+#font-status { margin: 8px 20px 0; font-size: 13px; color: #2e7d32; }
+#font-status.bad { color: #b42318; }

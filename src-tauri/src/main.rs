@@ -119,7 +119,11 @@ fn main() {
             unlock_kid,
             debug_note,
             storage::load_state,
-            storage::save_state
+            storage::save_state,
+            storage::user_fonts,
+            storage::user_font_read,
+            storage::user_font_add,
+            storage::user_font_remove
         ])
         .on_window_event(|_window, event| {
             // The window cannot be closed while Kid Mode is on.

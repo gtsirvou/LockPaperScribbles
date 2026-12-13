@@ -102,5 +102,16 @@ Start 2P, Bangers, Amatic SC, Oi, Mynerve and Luckiest Guy for Funky. Funky
 only gives a letter a font that can draw it; letters no picked font covers use
 the Normal font, then Noto Sans (Georgian, Armenian, Ethiopic versions too).
 
-To add a font: `npm i -D @fontsource/<name>` then `npm run fonts` (bundles every
-installed `@fontsource` package and regenerates `src/fonts/fonts.js`).
+**Adding your own fonts (no rebuild):** in the font picker, **Add font…** takes
+`.ttf`, `.otf`, `.ttc` (first font) or `.woff` files. The app checks each file
+(`src/fontparse.js` reads its name and which letters it has), then copies it to
+`%APPDATA%\words4kids\fonts` (Linux: `~/.local/share/words4kids/fonts`) and
+loads it at every start. Added fonts are listed first, ticked for Funky, and
+get the same language boxes and Thick/Thin sorting; **Remove** (click twice)
+deletes the copy. WOFF2, symbol-only fonts and non-font files are refused with
+a message. A font file dropped into that folder by hand is picked up at the
+next start too.
+
+To bundle a font into the exe instead: `npm i -D @fontsource/<name>` then
+`npm run fonts` (bundles every installed `@fontsource` package and regenerates
+`src/fonts/fonts.js`).
