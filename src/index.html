@@ -77,9 +77,12 @@
           <label><input type="checkbox" id="use-thin" /> Thin fonts</label>
         </span>
         <span class="spacer"></span>
-        <button id="font-add" class="small" tabindex="-1" title="Add a .ttf, .otf or .woff font file from this computer">Add font…</button>
-        <input type="file" id="font-file" accept=".ttf,.otf,.ttc,.woff" multiple hidden />
-        <button id="font-reset" class="small" tabindex="-1">Reset</button>
+        <span id="font-head-buttons">
+          <button id="font-browse" class="small" tabindex="-1" title="Pick from the fonts installed on this computer">Add from this computer…</button>
+          <button id="font-add" class="small" tabindex="-1" title="Add a .ttf, .otf or .woff font file">Add from a file…</button>
+          <input type="file" id="font-file" accept=".ttf,.otf,.ttc,.woff" multiple hidden />
+          <button id="font-reset" class="small" tabindex="-1">Reset</button>
+        </span>
         <button id="font-done" class="start-kid done" tabindex="-1">Done</button>
       </div>
       <div class="font-filters">
@@ -88,7 +91,12 @@
       </div>
       <p class="font-help">Click a card to use it in <b>Funky</b> and <b>Animated</b> modes. Pick <b>Normal</b> on one card for plain writing.
         The boxes on each card show which languages it can write; letters a font can't draw use another picked font that can.
-        <b>Add font…</b> adds your own .ttf, .otf or .woff file.</p>
+        <b>Add from this computer…</b> lists the installed fonts; <b>Add from a file…</b> takes a .ttf, .otf or .woff file.</p>
+      <div id="browse-bar" hidden>
+        <button id="browse-back" class="small" tabindex="-1">← Back to the app's fonts</button>
+        <input type="search" id="font-search" placeholder="Search by name" autocomplete="off" spellcheck="false" />
+        <span id="browse-count"></span>
+      </div>
       <p id="font-status" hidden></p>
       <div id="font-grid"></div>
     </div>

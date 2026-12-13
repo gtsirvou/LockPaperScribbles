@@ -54,9 +54,11 @@ letters typed from then on; each letter keeps its own style.
   supports; chips filter by language. Thick/Thin tick boxes (measured stroke
   width) limit which picked fonts Funky uses. A letter only gets a font that
   can draw it; otherwise Normal font, then Noto fallbacks.
-- **Add font…**: parent adds .ttf/.otf/.ttc/.woff files; checked, copied to
-  the data folder's `fonts/`, loaded at every start, removable (two clicks).
-  Letters in a removed font fall back to the Normal font.
+- **Add from this computer…**: lists installed fonts (one regular face per
+  family, icon fonts left out) with previews, search and language filters.
+  **Add from a file…**: .ttf/.otf/.ttc/.woff from anywhere. Either way the font
+  is checked, copied to the data folder's `fonts/`, loaded at every start, and
+  removable (two clicks). Letters in a removed font fall back to the Normal font.
 - Page and styles autosave and come back on next launch.
 
 ## Not in v0.1

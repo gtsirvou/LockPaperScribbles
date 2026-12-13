@@ -3,6 +3,7 @@
 
 mod lock;
 mod storage;
+mod sysfonts;
 
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -123,7 +124,9 @@ fn main() {
             storage::user_fonts,
             storage::user_font_read,
             storage::user_font_add,
-            storage::user_font_remove
+            storage::user_font_remove,
+            sysfonts::system_fonts,
+            sysfonts::system_font_read
         ])
         .on_window_event(|_window, event| {
             // The window cannot be closed while Kid Mode is on.

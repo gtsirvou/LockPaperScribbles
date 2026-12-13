@@ -28,6 +28,16 @@ async function previewInvoke(cmd, args, opts) {
       return name;
     }
     case 'user_font_remove': previewFonts.delete(args.name); return;
+    case 'system_fonts': {
+      const list = [];
+      for (const pkg of ['caveat', 'lobster', 'pacifico', 'comfortaa']) {
+        const path = `/node_modules/@fontsource/${pkg}/files/${pkg}-latin-400-normal.woff`;
+        const info = await window.W4K_parseFont(await (await fetch(path)).arrayBuffer());
+        list.push({ path, family: info.family, ranges: info.ranges });
+      }
+      return list;
+    }
+    case 'system_font_read': return (await fetch(args.path)).arrayBuffer();
     case 'load_state': return localStorage.getItem('words4kids');
     case 'save_state': localStorage.setItem('words4kids', args.data); return;
     case 'platform_info':
@@ -508,7 +518,8 @@ function renderLangFilters() {
     chip.className = 'chip' + (langFilter.has(lang.id) ? ' on' : '');
     const count = document.createElement('span');
     count.className = 'count';
-    count.textContent = FONTS.filter(f => f.langs.includes(lang.id)).length;
+    const pool = browse.on ? browse.usable() : FONTS;
+    count.textContent = pool.filter(f => f.langs.includes(lang.id)).length;
     chip.append(lang.name, count);
     chip.title = lang.sample;
     chip.addEventListener('click', () => {
@@ -534,6 +545,14 @@ function secondSample(f) {
 }
 
 function renderFontGrid() {
+  const grid = $('font-grid');
+  const keepScroll = grid.scrollTop; // clicking a card shouldn't jump to the top
+  if (browse.on) renderSystemGrid();
+  else renderAppFontGrid();
+  grid.scrollTop = keepScroll;
+}
+
+function renderAppFontGrid() {
   const grid = $('font-grid');
   grid.innerHTML = '';
   const ordered = [...FONTS.filter(f => f.user), ...FONTS.filter(f => !f.user)];
@@ -683,6 +702,7 @@ function openFontPanel() {
 function closeFontPanel() {
   fontPanelOpen = false;
   setFontStatus([]);
+  if (browse.on) leaveBrowse();
   $('font-panel').hidden = true;
 }
 
@@ -794,6 +814,164 @@ async function removeUserFont(f) {
   fontsChanged();
 }
 
+// ---------- "From this computer": the installed fonts ----------
+// Rust lists them (src-tauri/src/sysfonts.rs: one regular face per family,
+// with the letters each can draw). Cards load their font only when they
+// scroll into view, and adding one goes through addFontFiles like a file.
+const browse = {
+  on: false,
+  list: null,              // [{ path, family, ranges, langs, usable }] once loaded
+  query: '',
+  previews: new Map(),     // path -> FontFace loaded for a card's samples
+  observer: null,
+  usable() { return (this.list || []).filter(f => f.usable); },
+};
+
+/** Whether a font can draw enough letters to be worth listing. */
+function drawsLetters(ranges) {
+  const wanted = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz' + LANGS.map(l => l.sample).join('');
+  return [...wanted].filter(ch => fontCovers({ ranges }, ch.codePointAt(0))).length >= 20;
+}
+
+async function enterBrowse() {
+  browse.on = true;
+  browse.query = '';
+  $('font-search').value = '';
+  $('browse-bar').hidden = false;
+  $('font-head-buttons').hidden = true;
+  langFilter.clear();
+  if (!browse.list) {
+    $('browse-count').textContent = 'Looking for fonts on this computer…';
+    $('font-grid').innerHTML = '';
+    try {
+      const list = await invoke('system_fonts');
+      browse.list = list.map(f => ({ ...f, langs: langsFor(f.ranges), usable: drawsLetters(f.ranges) }));
+    } catch (err) {
+      browse.list = null;
+      $('browse-count').textContent = `Couldn't list this computer's fonts: ${err.message || err}`;
+      return;
+    }
+  }
+  if (!browse.on) return; // left while loading
+  renderLangFilters();
+  renderFontGrid();
+  setTimeout(() => $('font-search').focus(), 0);
+}
+
+function leaveBrowse() {
+  browse.on = false;
+  browse.observer?.disconnect();
+  for (const face of browse.previews.values()) document.fonts.delete(face);
+  browse.previews.clear();
+  $('browse-bar').hidden = true;
+  $('font-head-buttons').hidden = false;
+  langFilter.clear();
+  renderLangFilters();
+  renderFontGrid();
+}
+
+/** What adding this installed font would give: 'added', 'bundled' or ''. */
+function systemFontState(sf) {
+  if (FONTS.some(f => f.user && f.source === sf.family)) return 'added';
+  const same = fontByName.get(sf.family);
+  if (same && !same.user) return 'bundled';
+  return '';
+}
+
+async function loadPreview(sf, els) {
+  let face = browse.previews.get(sf.path);
+  if (!face) {
+    const buf = await invoke('system_font_read', { path: sf.path });
+    face = new FontFace(`w4k-preview-${browse.previews.size}`, buf);
+    browse.previews.set(sf.path, face);
+    await face.load();
+    document.fonts.add(face);
+  }
+  for (const el of els) el.style.fontFamily = `"${face.family}", var(--normal-font)`;
+}
+
+function renderSystemGrid() {
+  const grid = $('font-grid');
+  grid.innerHTML = '';
+  browse.observer?.disconnect();
+  browse.observer = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      browse.observer.unobserve(e.target);
+      const sf = e.target._font;
+      loadPreview(sf, e.target.querySelectorAll('.s1, .s2')).catch(() => {
+        e.target.querySelector('.s1').textContent = '(no preview)';
+      });
+    }
+  }, { rootMargin: '200px' });
+
+  const q = browse.query.trim().toLowerCase();
+  const all = browse.usable();
+  const shown = all.filter(sf =>
+    (!q || sf.family.toLowerCase().includes(q)) &&
+    [...langFilter].every(id => sf.langs.includes(id)));
+  $('browse-count').textContent = `${shown.length} of ${all.length} fonts on this computer`;
+
+  for (const sf of shown) {
+    const state = systemFontState(sf);
+    const card = document.createElement('div');
+    card.className = 'font-card system' + (state ? ' on' : '');
+    card._font = sf;
+
+    const top = document.createElement('div');
+    top.className = 'top';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = sf.family;
+    name.title = sf.path;
+    const spacer = document.createElement('span');
+    spacer.className = 'spacer';
+    const add = document.createElement('button');
+    add.className = 'small add';
+    add.tabIndex = -1;
+    add.textContent = state === 'added' ? 'Added ✓' : state === 'bundled' ? 'Already in the app' : 'Add';
+    add.disabled = !!state;
+    add.addEventListener('click', async () => {
+      add.disabled = true;
+      add.textContent = 'Adding…';
+      try {
+        const buf = await invoke('system_font_read', { path: sf.path });
+        const fileName = sf.path.split(/[\\/]/).pop();
+        await addFontFiles([new File([buf], fileName)]);
+      } catch (err) {
+        setFontStatus([`${sf.family}: ${err.message || err}`], true);
+      }
+      renderFontGrid();
+    });
+    top.append(name, spacer, add);
+
+    const s1 = document.createElement('div');
+    s1.className = 's1';
+    s1.textContent = 'Aa Bb Gg 123 ?!';
+    const s2 = document.createElement('div');
+    s2.className = 's2';
+    s2.textContent = secondSample(sf);
+
+    const langs = document.createElement('div');
+    langs.className = 'langs';
+    for (const lang of LANGS) {
+      const box = document.createElement('span');
+      const yes = sf.langs.includes(lang.id);
+      box.className = 'lang' + (yes ? ' yes' : '');
+      box.textContent = (yes ? '✓ ' : '') + lang.name;
+      langs.appendChild(box);
+    }
+    card.append(top, s1, s2, langs);
+    grid.appendChild(card);
+    browse.observer.observe(card);
+  }
+  if (!shown.length) {
+    const p = document.createElement('p');
+    p.textContent = all.length ? 'No font matches.' : 'No fonts with letters were found on this computer.';
+    grid.appendChild(p);
+  }
+}
+
 // ---------- Kid Mode ----------
 function renderNotes(notes, warn) {
   const ul = $('notes');
@@ -883,7 +1061,10 @@ window.addEventListener('keydown', e => {
   relockIfNeeded();
   if (recording) { onRecordKey(e); return; }
   if (fontPanelOpen) {
-    if (e.key === 'Escape') closeFontPanel();
+    if (e.key === 'Escape') {
+      if (browse.on) leaveBrowse();
+      else closeFontPanel();
+    }
     return;
   }
 
@@ -935,6 +1116,13 @@ for (const [id, key] of [['use-thick', 'useThick'], ['use-thin', 'useThin']]) {
   });
 }
 $('font-add').addEventListener('click', () => $('font-file').click());
+$('font-browse').addEventListener('click', enterBrowse);
+$('browse-back').addEventListener('click', leaveBrowse);
+$('font-search').addEventListener('input', e => {
+  browse.query = e.target.value;
+  renderFontGrid();
+  $('font-grid').scrollTop = 0;
+});
 $('font-file').addEventListener('change', e => {
   const files = [...e.target.files];
   e.target.value = '';

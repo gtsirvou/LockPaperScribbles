@@ -344,3 +344,10 @@ button.danger:hover { background: #c62828; }
 .font-card .why.basic { color: #6b6a75; }
 #font-status { margin: 8px 20px 0; font-size: 13px; color: #2e7d32; }
 #font-status.bad { color: #b42318; }
+#font-head-buttons { display: flex; gap: 8px; align-items: center; }
+#font-head-buttons[hidden], #browse-bar[hidden] { display: none; }
+#browse-bar { display: flex; gap: 10px; align-items: center; margin: 10px 20px 0; font-size: 13px; color: #6b6a75; }
+#font-search { font: inherit; font-size: 14px; padding: 5px 10px; border: 1px solid #ccc; border-radius: 8px; width: 240px; }
+.font-card.system { cursor: default; }
+.font-card .add { font-size: 12px; padding: 2px 10px; }
+.font-card .add:disabled { opacity: .7; cursor: default; }

@@ -101,7 +101,7 @@ window.W4K_parseFont = (function () {
     return ranges;
   }
 
-  /** The family name from the `name` table (typographic family first). */
+  /** The family name from the `name` table. */
   function fontName(v) {
     if (!v) return '';
     const count = v.getUint16(2), strOff = v.getUint16(4);
@@ -117,7 +117,9 @@ window.W4K_parseFont = (function () {
       } else if (p === 1) {
         for (let k = 0; k < len; k++) text += String.fromCharCode(v.getUint8(off + k));
       } else continue;
-      const rank = (id === 16 ? 0 : 10) + (p === 3 && lang === 0x409 ? 0 : p === 3 ? 1 : 2);
+      // Name ID 1 first: it keeps weights apart ("Arial Black" vs "Arial"),
+      // and matches the installed-fonts list (src-tauri/src/sysfonts.rs).
+      const rank = (id === 1 ? 0 : 10) + (p === 3 && lang === 0x409 ? 0 : p === 3 ? 1 : 2);
       found.push({ rank, text: text.trim() });
     }
     found.sort((a, b) => a.rank - b.rank);
