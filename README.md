@@ -38,7 +38,7 @@ else on the computer.
 double-click it. If Windows says it "protected your PC", click **More info →
 Run anyway** (the app isn't signed yet).
 
-**Linux:** download the `.AppImage` file from the
+**Linux (still testing):** download the `.AppImage` file from the
 [Releases page](https://github.com/gtsirvou/words4kids/releases), right-click
 it → **Properties → Permissions** → tick **Allow executing as program**, then
 double-click it.
