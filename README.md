@@ -33,15 +33,16 @@ else on the computer.
 
 ## Run it
 
-**Windows:** download `LockPaperScribbles.exe` from the
-[Releases page](https://github.com/gtsirvou/LockPaperScribbles/releases) and
-double-click it. If Windows says it "protected your PC", click **More info →
-Run anyway** (the app isn't signed yet).
+**Windows:** [⬇ Download LockPaperScribbles.exe](https://github.com/gtsirvou/LockPaperScribbles/releases/latest/download/LockPaperScribbles.exe)
+and double-click it. If Windows says it "protected your PC", click
+**More info → Run anyway** (the app isn't signed yet).
 
-**Linux (still testing):** download the `.AppImage` file from the
-[Releases page](https://github.com/gtsirvou/LockPaperScribbles/releases), right-click
-it → **Properties → Permissions** → tick **Allow executing as program**, then
-double-click it.
+**Linux (still testing):** [⬇ Download LockPaperScribbles-x86_64.AppImage](https://github.com/gtsirvou/LockPaperScribbles/releases/latest/download/LockPaperScribbles-x86_64.AppImage),
+right-click it → **Properties → Permissions** → tick **Allow executing as
+program**, then double-click it.
+
+These links always get the newest version. Older versions and release notes
+are on the [Releases page](https://github.com/gtsirvou/LockPaperScribbles/releases).
 
 Then click **Start Kid Mode** and hand over the keyboard. To get out, press
 **Ctrl + Shift + Alt + F5**.
