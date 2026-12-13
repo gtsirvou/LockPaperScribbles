@@ -49,7 +49,12 @@ fn platform_info() -> PlatformInfo {
         notes: lock::platform_notes(&session),
         session,
         autolock: std::env::var_os("W4K_AUTOLOCK").is_some(),
-        keylock: !skipped("keylock"),
+        // The web engine's own fullscreen + Keyboard Lock is what stops the
+        // Win key on Windows (WebView2). WebKitGTK on Linux aborts when the
+        // page goes fullscreen on top of the fullscreen window, so it's
+        // Windows only; W4K_FORCE_KEYLOCK=1 turns it on elsewhere for testing.
+        keylock: !skipped("keylock")
+            && (cfg!(windows) || std::env::var_os("W4K_FORCE_KEYLOCK").is_some()),
     }
 }
 
