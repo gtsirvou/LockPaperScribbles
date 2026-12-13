@@ -28,7 +28,7 @@ jobs:
             librsvg2-dev patchelf build-essential file sway gdb dbus-x11 wayland-utils
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Build (with debug info)
         env:
           CARGO_PROFILE_RELEASE_DEBUG: 1

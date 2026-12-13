@@ -16,6 +16,7 @@ use tauri::{AppHandle, Emitter, WebviewWindow};
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static WARNED: AtomicBool = AtomicBool::new(false);
+static FOCUS_HOOKED: AtomicBool = AtomicBool::new(false);
 
 /// W4K_DEBUG=1: print each lock step to stderr (Linux).
 fn dbg(msg: &str) {
@@ -36,16 +37,35 @@ pub fn engage(app: &AppHandle, window: &WebviewWindow, _combo: &Combo, _allow_la
     let window = window.clone();
     let app2 = app.clone();
     dbg(&format!("engage: session={session}"));
+    let wayland = session == "wayland";
     let _ = app.run_on_main_thread(move || {
-        grab(&app2, &window);
-        // Re-grab every second: grabs are lost when the window is
+        grab(&app2, &window, wayland);
+        if wayland {
+            // On Wayland, don't fight the compositor every second: grab once,
+            // and again only when the window gets focus back.
+            if !FOCUS_HOOKED.swap(true, Ordering::SeqCst) {
+                if let Ok(gtk_win) = window.gtk_window() {
+                    let app3 = app2.clone();
+                    let window3 = window.clone();
+                    gtk_win.connect_focus_in_event(move |_, _| {
+                        if ACTIVE.load(Ordering::SeqCst) {
+                            dbg("focus back");
+                            grab(&app3, &window3, true);
+                        }
+                        glib::Propagation::Proceed
+                    });
+                }
+            }
+            return;
+        }
+        // X11: re-grab every second: grabs are lost when the window is
         // unmapped or another client grabs briefly.
         let app3 = app2.clone();
         glib::timeout_add_local(Duration::from_millis(1000), move || {
             if !ACTIVE.load(Ordering::SeqCst) {
                 return glib::ControlFlow::Break;
             }
-            grab(&app3, &window);
+            grab(&app3, &window, false);
             glib::ControlFlow::Continue
         });
     });
@@ -56,7 +76,7 @@ pub fn engage(app: &AppHandle, window: &WebviewWindow, _combo: &Combo, _allow_la
     }
 }
 
-fn grab(app: &AppHandle, window: &WebviewWindow) {
+fn grab(app: &AppHandle, window: &WebviewWindow, wayland: bool) {
     if !ACTIVE.load(Ordering::SeqCst) {
         return;
     }
@@ -65,7 +85,7 @@ fn grab(app: &AppHandle, window: &WebviewWindow) {
         dbg("set_keep_above");
         gtk_win.set_keep_above(true);
     }
-    if !crate::skipped("present") {
+    if !wayland && !crate::skipped("present") {
         dbg("present");
         gtk_win.present();
     }
@@ -74,8 +94,11 @@ fn grab(app: &AppHandle, window: &WebviewWindow) {
     }
     let Some(gdk_win) = gtk_win.window() else { return };
     let Some(seat) = gdk_win.display().default_seat() else { return };
-    dbg("seat.grab");
-    let status = seat.grab(&gdk_win, gdk::SeatCapabilities::ALL, true, None, None, None);
+    // On Wayland a toplevel can't hold the pointer anyway; ask only for the
+    // keyboard (GTK turns that into a "shortcuts inhibit" request).
+    let caps = if wayland { gdk::SeatCapabilities::KEYBOARD } else { gdk::SeatCapabilities::ALL };
+    dbg(&format!("seat.grab {caps:?}"));
+    let status = seat.grab(&gdk_win, caps, true, None, None, None);
     dbg(&format!("seat.grab -> {status:?}"));
     if status != gdk::GrabStatus::Success && !WARNED.swap(true, Ordering::SeqCst) {
         let _ = app.emit(
