@@ -5,6 +5,8 @@ app takes over the screen: the kid can bash away at the keyboard and mouse and
 watch their letters appear, with no way to close the app or mess up anything
 else on the computer.
 
+![Kid Mode: "Look Mom! I can write but can't touch the settings!" in plain, colorful, funky and animated letters, with the big style buttons and the eraser at the top](docs/screenshot.png)
+
 ## What it does
 
 - **Safe Kid Mode:** the kid can't switch apps, close the window or open
