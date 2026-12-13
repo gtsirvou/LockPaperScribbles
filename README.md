@@ -49,6 +49,8 @@ Then click **Start Kid Mode** and hand over the keyboard. To get out, press
 > Forgot the exit keys? Press **Ctrl + Alt + Del**, open **Task Manager** and
 > end **LockPaperScribbles**. Nothing is lost: the page saves as the kid types.
 
+How the downloads are built and signed: [Code signing policy](CODE_SIGNING_POLICY.md).
+
 ## Donations
 
 LockPaperScribbles is free. If it makes your kids happy and you'd like to support it,
@@ -58,6 +60,12 @@ you can chip in here:
 **Donation link coming soon.**
 
 Thank you! ♥
+
+## License
+
+LockPaperScribbles is free software under the
+[GNU General Public License v3.0 or later](LICENSE). The bundled fonts keep
+their own SIL Open Font License (see `src/fonts/licenses/`).
 
 ---
 
@@ -171,8 +179,10 @@ what the app does and doesn't do.
   CLI, `gh attestation verify LockPaperScribbles.exe --repo gtsirvou/LockPaperScribbles` shows
   which commit and workflow built the file.
 - **Unsigned for now.** Windows SmartScreen will say "unknown publisher", and
-  some antivirus tools may be wary of a keyboard hook. Build it yourself from
-  this source (below) if you'd rather not trust a downloaded exe.
+  some antivirus tools may be wary of a keyboard hook. Free signing through
+  SignPath Foundation is being set up; see the
+  [Code signing policy](CODE_SIGNING_POLICY.md). Build it yourself from this
+  source (below) if you'd rather not trust a downloaded exe.
 
 Found a problem? See [SECURITY.md](SECURITY.md).
 

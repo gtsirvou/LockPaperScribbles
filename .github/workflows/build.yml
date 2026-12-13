@@ -119,6 +119,8 @@ jobs:
 
           Click **Start Kid Mode**; leave it with **Ctrl + Shift + Alt + F5**.
 
+          How these files are built and signed: [Code signing policy]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/CODE_SIGNING_POLICY.md)
+
           ### Check your download (optional)
 
           These files were built by GitHub Actions from commit \`$GITHUB_SHA\`. SHA-256 checksums:
