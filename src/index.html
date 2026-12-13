@@ -19,6 +19,15 @@
     </div>
 
     <div class="group">
+      <span class="label">Save picture</span>
+      <button id="save-now" class="small" tabindex="-1">Save now</button>
+      <button id="open-pictures" class="small" tabindex="-1">Open folder</button>
+      <span class="hint-inline">Kid Mode keys:</span>
+      <span id="save-combo-text" class="combo"></span>
+      <button id="save-combo-change" class="small" tabindex="-1">Change</button>
+    </div>
+
+    <div class="group">
       <label class="label" for="size">Letter size</label>
       <input id="size" type="range" min="40" max="180" step="4" />
     </div>
@@ -65,10 +74,12 @@
 
   <!-- Copies of letters flying away, and sparkles -->
   <div id="fx" aria-hidden="true"></div>
+  <div id="flash" aria-hidden="true"></div>
+  <div id="toast" role="status" hidden></div>
 
   <div id="recorder" hidden>
     <div class="recorder-box">
-      <p>Press the new exit keys now.</p>
+      <p>Press the new <span id="recorder-what">exit keys</span> now.</p>
       <p class="hint">Hold at least two of Ctrl, Shift and Alt, then press a letter, number or F-key.</p>
       <p id="recorder-live" class="combo"></p>
       <button id="recorder-cancel" class="small" tabindex="-1">Cancel</button>

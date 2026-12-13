@@ -1,0 +1,45 @@
+# Publishes the online demo (the app's page, run in a plain browser) to
+# GitHub Pages: https://gtsirvou.github.io/LockPaperScribbles/
+# In a browser nothing is locked; the page says so and links to the app.
+#
+# Needs Settings -> Pages -> Source: "GitHub Actions" (set once by hand).
+# The repository uses Git's SHA-256 format, so the code is fetched with a
+# plain `git clone` instead of actions/checkout.
+
+name: Demo
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', '.github/workflows/demo.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Get the code
+        run: |
+          git clone --no-tags --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "::error::checked-out commit differs from $GITHUB_SHA"; exit 1; }
+      - name: Prepare the site
+        run: |
+          cp -r src site
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

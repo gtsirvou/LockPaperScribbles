@@ -1,6 +1,7 @@
 // Hide the console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod export;
 mod lock;
 mod storage;
 mod sysfonts;
@@ -141,7 +142,9 @@ fn main() {
             storage::user_font_add,
             storage::user_font_remove,
             sysfonts::system_fonts,
-            sysfonts::system_font_read
+            sysfonts::system_font_read,
+            export::export_png,
+            export::open_export_dir
         ])
         .on_window_event(|_window, event| {
             // The window cannot be closed while Kid Mode is on.

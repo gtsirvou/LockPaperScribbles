@@ -5,7 +5,11 @@ app takes over the screen: the kid can bash away at the keyboard and mouse and
 watch their letters appear, with no way to close the app or mess up anything
 else on the computer.
 
-![Kid Mode: "Look Mom! I can write but can't touch the settings!" in plain, colorful, funky and animated letters, with the big style buttons and the eraser at the top](docs/screenshot.png)
+![Kid Mode in action: "Look Mom! I can write but can't touch the settings!" typed in plain, colorful, funky and animated letters; a typo flies away, the letters wiggle, and the eraser button clears the page](docs/demo.gif)
+
+**[▶ Try it in your browser](https://gtsirvou.github.io/LockPaperScribbles/)**: play with the
+writing styles before downloading. (The browser version can't lock anything;
+that needs the app.)
 
 ## What it does
 
@@ -30,10 +34,16 @@ else on the computer.
 - **Easy clearing:** an eraser button wipes the page, or press **Ctrl + A**
   then **Backspace**.
 - **Saves by itself:** the page is still there next time you open the app.
+- **Keep their work:** save the page as a picture with **Save now** in the
+  grown-ups bar, or with **Ctrl + Shift + Alt + P** during Kid Mode (you can
+  change these keys). Pictures go to your **Pictures\LockPaperScribbles**
+  folder.
 - **Private:** no internet, no ads, no accounts. Nothing leaves your computer.
 - **Windows and Linux.** Nothing to install, and no admin rights needed.
 
 ## Run it
+
+Just want a look first? [Try the browser demo](https://gtsirvou.github.io/LockPaperScribbles/).
 
 **Windows:** [⬇ Download LockPaperScribbles.exe](https://github.com/gtsirvou/LockPaperScribbles/releases/latest/download/LockPaperScribbles.exe)
 and double-click it. If Windows says it "protected your PC", click
@@ -80,7 +90,10 @@ it to use the app. The full design is in [SPEC.md](SPEC.md).
 ### Where things are saved
 
 The page and settings are saved in `%APPDATA%\LockPaperScribbles` (Windows) or
-`~/.local/share/LockPaperScribbles` (Linux). The Windows exe is portable and needs
+`~/.local/share/LockPaperScribbles` (Linux). Saved pictures of the page go to
+`Pictures\LockPaperScribbles` (Linux: `~/Pictures/LockPaperScribbles`), named
+with the date and time; no dialog opens, so saving works during Kid Mode. The
+picture shows the letters at rest, in their colors and fonts. The Windows exe is portable and needs
 WebView2, which ships with Windows 10 and 11. On Linux, use an X11/Xorg session
 for the strongest lock.
 
@@ -166,9 +179,10 @@ what the app does and doesn't do.
   `~/.local/share/LockPaperScribbles` (Linux). The built-in web engine also keeps its
   own working folder (caches; about 30 MB) in `%LOCALAPPDATA%\com.lockpaperscribbles.app`
   (Windows) or `~/.local/share/com.lockpaperscribbles.app` and
-  `~/.cache/com.lockpaperscribbles.app` (Linux). Nothing else is written, except the
+  `~/.cache/com.lockpaperscribbles.app` (Linux). Pictures you save of the page go
+  to `Pictures\LockPaperScribbles`. Nothing else is written, except the
   debug log above. To remove the app, delete the exe (or AppImage) and those
-  folders.
+  folders (keep the pictures folder if you want the pictures).
 - **What it reads:** its own data folder, font files you pick, and, for
   **Add from this computer…**, font files inside the system's font folders
   (the Rust side refuses any other path). The page has only Tauri's core
@@ -270,7 +284,12 @@ src/                 web UI (plain HTML/CSS/JS, no bundler)
 src-tauri/src/
   main.rs            commands: lock/unlock, platform info
   storage.rs         autosave and added fonts, in the profile folder
+  export.rs          saves pictures of the page to Pictures/LockPaperScribbles
   sysfonts.rs        lists and reads the computer's installed fonts
   lock/win.rs        Windows keyboard hook (helper process) + mouse clip
   lock/lin.rs        Linux GDK keyboard/pointer grab
+.github/workflows/
+  build.yml          builds the exe and AppImage; publishes releases on v* tags
+  demo.yml           publishes src/ as the browser demo on GitHub Pages
+docs/                README pictures (demo.gif, screenshot.png)
 ```

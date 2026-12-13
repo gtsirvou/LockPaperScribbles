@@ -80,6 +80,11 @@ letters typed from then on; each letter keeps its own style.
   is checked, copied to the data folder's `fonts/`, loaded at every start, and
   removable (two clicks). Letters in a removed font fall back to the Normal font.
 - Page and styles autosave and come back on next launch.
+- **Save picture:** a PNG of the whole page (letters at rest, in their colors
+  and fonts) goes to Pictures/LockPaperScribbles with the date and time in the
+  name, no dialog. Parent mode: **Save now** and **Open folder**. Kid Mode:
+  Ctrl+Shift+Alt+P by default, changeable; it can't be the same as the exit
+  keys. A camera flash and "Picture saved!" show it worked.
 
 ## Not in v0.1
 Sounds, export/print, gallery of pages, PIN/grown-up check.

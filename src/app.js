@@ -16,6 +16,10 @@ const listen = TAURI
 
 // Browser preview only: added fonts live in memory until the tab reloads.
 const previewFonts = new Map();
+// The same page runs as the online demo (GitHub Pages) and as the local dev
+// preview (scripts/preview-server.mjs on localhost).
+const WEB_DEMO = !TAURI && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const APP_URL = 'https://github.com/gtsirvou/LockPaperScribbles#run-it';
 
 async function previewInvoke(cmd, args, opts) {
   switch (cmd) {
@@ -28,7 +32,18 @@ async function previewInvoke(cmd, args, opts) {
       return name;
     }
     case 'user_font_remove': previewFonts.delete(args.name); return;
+    case 'export_png': {
+      // Browser: hand the picture to the browser as a download.
+      const name = `LockPaperScribbles ${opts.headers['x-stamp']}.png`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([args], { type: 'image/png' }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      return name;
+    }
     case 'system_fonts': {
+      if (WEB_DEMO) throw new Error("the web demo can't see them. The downloaded app can.");
       const list = [];
       for (const pkg of ['caveat', 'lobster', 'pacifico', 'comfortaa']) {
         const path = `/node_modules/@fontsource/${pkg}/files/${pkg}-latin-400-normal.woff`;
@@ -41,10 +56,13 @@ async function previewInvoke(cmd, args, opts) {
     case 'load_state': return localStorage.getItem('lockpaperscribbles');
     case 'save_state': localStorage.setItem('lockpaperscribbles', args.data); return;
     case 'platform_info':
-      return { os: 'browser', session: 'other', notes: ['Browser preview: Kid Mode does not lock anything here.'] };
+      return { os: 'browser', session: 'other', notes: WEB_DEMO
+        ? ['Web demo: try the writing styles here. Kid Mode locks nothing in a browser; leave it with the exit keys.',
+           { text: 'Get the app for the real Kid Mode (Windows and Linux, free)', href: APP_URL }]
+        : ['Browser preview: Kid Mode does not lock anything here.'] };
     case 'lock_kid':
       document.documentElement.requestFullscreen?.().catch(() => {});
-      return { level: 'partial', notes: ['Browser preview: Kid Mode does not lock anything here.'] };
+      return { level: 'partial', notes: [WEB_DEMO ? 'Web demo: Kid Mode locks nothing in a browser.' : 'Browser preview: Kid Mode does not lock anything here.'] };
     case 'unlock_kid':
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       (previewBus['kid-unlocked'] || []).forEach(fn => fn({ payload: null }));
@@ -125,6 +143,8 @@ const DEFAULT_SETTINGS = {
   // Not an F-key: Ctrl+Alt+F1…F12 switches text consoles on Linux, and
   // laptops need Fn for F-keys.
   combo: { ctrl: true, shift: true, alt: true, code: 'KeyK' },
+  // Saves a picture of the page, in Kid Mode too.
+  saveCombo: { ctrl: true, shift: true, alt: true, code: 'KeyP' },
   size: 80,
   enabled: { normal: true, colorful: true, funky: true, animated: true },
   mode: 'normal',
@@ -557,6 +577,7 @@ async function loadState() {
       // The old default (Ctrl+Shift+Alt+F5) switched consoles on Linux.
       const c = settings.combo;
       if (c.ctrl && c.shift && c.alt && c.code === 'F5') settings.combo = { ...DEFAULT_SETTINGS.combo };
+      settings.saveCombo = { ...DEFAULT_SETTINGS.saveCombo, ...s.settings.saveCombo };
       const f = s.settings.fonts || {};
       settings.fonts = {
         normal: hasFont(f.normal) ? f.normal : DEFAULT_FONTS.normal,
@@ -662,15 +683,18 @@ function comboText(c) {
   return [c.ctrl && 'Ctrl', c.shift && 'Shift', c.alt && 'Alt', c.code && codeLabel(c.code)]
     .filter(Boolean).join(' + ');
 }
-function matchesCombo(e) {
-  const c = settings.combo;
+function matchesCombo(e, c = settings.combo) {
   return e.code === c.code && e.ctrlKey === c.ctrl && e.shiftKey === c.shift && e.altKey === c.alt;
 }
+const sameCombo = (a, b) => a.code === b.code && a.ctrl === b.ctrl && a.shift === b.shift && a.alt === b.alt;
 const RECORDABLE = /^(Key[A-Z]|Digit\d|F([1-9]|1\d|2[0-4])|Escape|Space|Enter|Backspace|Tab|Insert|Delete|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right)|Pause|ScrollLock)$/;
 const MODIFIER_CODES = /^(Control|Shift|Alt|Meta|OS)(Left|Right)?$/;
 
-function startRecording() {
+let recordingFor = 'combo';   // 'combo' (exit keys) or 'saveCombo'
+function startRecording(which = 'combo') {
   recording = true;
+  recordingFor = which;
+  $('recorder-what').textContent = which === 'combo' ? 'exit keys' : 'save keys';
   $('recorder-live').textContent = '';
   $('recorder').hidden = false;
 }
@@ -697,8 +721,16 @@ function onRecordKey(e) {
     $('recorder-live').textContent = 'Ctrl + Alt + F-keys switch screens on Linux. Pick another key.';
     return;
   }
-  settings.combo = { ...mods, code: e.code };
+  const combo = { ...mods, code: e.code };
+  const other = recordingFor === 'combo' ? settings.saveCombo : settings.combo;
+  if (sameCombo(combo, other)) {
+    $('recorder-live').textContent = recordingFor === 'combo'
+      ? 'Those are the save keys. Pick other keys.' : 'Those are the exit keys. Pick other keys.';
+    return;
+  }
+  settings[recordingFor] = combo;
   $('combo-text').textContent = comboText(settings.combo);
+  $('save-combo-text').textContent = comboText(settings.saveCombo);
   saveNow();
   stopRecording();
 }
@@ -1360,7 +1392,11 @@ function renderNotes(notes, warn) {
   ul.innerHTML = '';
   for (const n of notes) {
     const li = document.createElement('li');
-    li.textContent = n;
+    if (typeof n === 'object') {
+      const a = document.createElement('a');
+      a.href = n.href; a.textContent = n.text; a.target = '_blank'; a.rel = 'noopener';
+      li.appendChild(a);
+    } else li.textContent = n;
     if (warn) li.className = 'warn';
     ul.appendChild(li);
   }
@@ -1427,6 +1463,90 @@ function setKid(on) {
   }
 }
 
+// ---------- Save a picture of the page ----------
+// Draws every letter onto a canvas at its place on the page, in its own
+// color and font. Places come from the layout (offsetLeft/Top), which
+// ignores the letters' motion, so moving letters are drawn at rest. The
+// fonts are already loaded by the page, so the canvas can use them.
+const MAX_CANVAS_SIDE = 16000;
+let saving = false;
+
+function drawPage() {
+  const pageEl = $('page');
+  const chars = [...pageEl.querySelectorAll('.ch')];
+  if (!chars.length) return null;
+  {
+    const size = parseFloat(getComputedStyle(pageEl).fontSize);
+    const margin = Math.round(size * 0.6);
+    let bottom = 0;
+    // #page is position: relative, so it is every letter's offsetParent.
+    const items = chars.map(el => {
+      const r = { left: el.offsetLeft, top: el.offsetTop, height: el.offsetHeight };
+      bottom = Math.max(bottom, r.top + r.height);
+      return { el, r };
+    });
+    const cssW = Math.ceil(pageEl.clientWidth + 2 * margin);
+    const cssH = Math.ceil(bottom + 2 * margin);
+    const scale = Math.min(2, MAX_CANVAS_SIDE / cssW, MAX_CANVAS_SIDE / cssH);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(cssW * scale);
+    canvas.height = Math.round(cssH * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#fffdf6';
+    ctx.fillRect(0, 0, cssW, cssH);
+    ctx.textBaseline = 'alphabetic';
+    for (const { el, r } of items) {
+      const cs = getComputedStyle(el);
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      ctx.fillStyle = cs.color;
+      const m = ctx.measureText(el.textContent);
+      // Same place as the page: the baseline sits half the leading plus the
+      // font's ascent below the top of the letter's line box.
+      const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
+      const y = r.top + (r.height - asc - desc) / 2 + asc;
+      ctx.fillText(el.textContent, r.left + margin, y + margin);
+    }
+    return canvas;
+  }
+}
+
+function stampNow() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
+}
+
+let toastTimer = 0;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.hidden = false;
+  t.classList.remove('show');
+  void t.offsetWidth;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+async function savePicture() {
+  if (saving) return;
+  const canvas = drawPage();
+  if (!canvas) { toast('Nothing to save yet'); return; }
+  saving = true;
+  try {
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const where = await invoke('export_png', bytes, { headers: { 'x-stamp': stampNow() } });
+    const flash = $('flash');
+    flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    toast(kid ? 'Picture saved!' : `Saved: ${where}`);
+  } catch (err) {
+    toast(`Couldn't save the picture: ${err.message || err}`);
+  } finally {
+    saving = false;
+  }
+}
+
 // ---------- Input ----------
 function isTypable(e) {
   if ([...e.key].length !== 1) return false;
@@ -1458,6 +1578,11 @@ window.addEventListener('keydown', e => {
   if (matchesCombo(e)) {
     e.preventDefault();
     if (kid) invoke('unlock_kid');
+    return;
+  }
+  if (matchesCombo(e, settings.saveCombo)) {
+    e.preventDefault();
+    if (!e.repeat) savePicture();
     return;
   }
 
@@ -1508,7 +1633,11 @@ document.addEventListener('mousedown', e => {
 
 // ---------- Parent controls ----------
 $('start-kid').addEventListener('click', startKidMode);
-$('combo-change').addEventListener('click', startRecording);
+$('combo-change').addEventListener('click', () => startRecording('combo'));
+$('save-combo-change').addEventListener('click', () => startRecording('saveCombo'));
+$('save-now').addEventListener('click', savePicture);
+$('open-pictures').addEventListener('click', () =>
+  invoke('open_export_dir').catch(err => toast(`Couldn't open the folder: ${err}`)));
 $('recorder-cancel').addEventListener('click', stopRecording);
 $('fonts-open').addEventListener('click', openFontPanel);
 $('font-done').addEventListener('click', closeFontPanel);
@@ -1606,6 +1735,8 @@ listen('lock-note', ev => {
   sizeInput.value = settings.size;
   $('allow-layout').checked = settings.allowLayout !== false;
   $('combo-text').textContent = comboText(settings.combo);
+  $('save-combo-text').textContent = comboText(settings.saveCombo);
+  if (!TAURI) $('open-pictures').hidden = true;
   applyNormalFont();
   updateFontSummaries();
   document.body.classList.toggle('reduce-motion', motion() === 'reduced');
