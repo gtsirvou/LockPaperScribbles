@@ -1,6 +1,6 @@
 {
   "name": "words4kids",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "A playful writing app for kids with a lockable Kid Mode",
   "scripts": {

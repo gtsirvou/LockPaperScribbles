@@ -64,8 +64,8 @@ pub fn platform_notes(session: &str) -> Vec<String> {
             "Ctrl+Alt+F1…F7 (switch to a text console) can't be blocked.".into(),
         ],
         "wayland" => vec![
-            "This is a Wayland desktop: Kid Mode is best effort here. Some system shortcuts (like Super or Alt+Tab) may still work.".into(),
-            "For a stronger lock, log in with an \"X11\"/\"Xorg\" session, or start the app with GDK_BACKEND=x11.".into(),
+            "This is a Wayland desktop: how much Kid Mode blocks depends on the desktop. Some system shortcuts (like Super or Alt+Tab) may still work.".into(),
+            "On desktops that block everything, the exit keys are the only way out of Kid Mode, so make sure you know them.".into(),
         ],
         _ => vec!["Only fullscreen is available on this system.".into()],
     }

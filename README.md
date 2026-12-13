@@ -91,8 +91,12 @@ for the strongest lock.
 - **Linux (X11):** all keys and the pointer are grabbed by the app. Ctrl+Alt+F-keys
   (text consoles) still work, and are the way out on Linux if the exit keys are
   forgotten.
-- **Linux (Wayland):** best effort; the app shows a warning. Start it with
-  `GDK_BACKEND=x11` or use an X11 session for a stronger lock.
+- **Linux (Wayland):** the app asks the desktop to pass it every key
+  (Wayland's "keyboard shortcuts inhibit"); how much that blocks is up to the
+  desktop, so the app shows a note. On COSMIC everything is blocked, even
+  Ctrl+Alt+Del: there the exit keys are the only way out (a text console,
+  Ctrl+Alt+F3, may still work). On desktops that ignore the request, desktop
+  shortcuts such as Super+Tab still work; an X11 session locks more.
 
 In Kid Mode, **Ctrl+A** highlights the page and **Backspace**/**Delete** then
 clears it; any other key just removes the highlight, so mashing keys can't
