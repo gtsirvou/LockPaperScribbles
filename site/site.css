@@ -11,14 +11,19 @@
   src: url(demo/fonts/nunito-latin-400-normal.woff2) format("woff2");
 }
 
+/* The app's light theme: Rosé Pine Dawn page and text (MIT,
+   rosepinetheme.com) with the app's own bright letter colors. */
 :root {
-  --paper: #fffdf6;
-  --ink: #2b2b38;
-  --muted: #5d5d6e;
-  --card: #ffffff;
-  --line: #ece8dc;
-  --accent: #4f6bed;
-  --accent-dark: #3a52c4;
+  --paper: #faf4ed;
+  --ink: #575279;
+  --muted: #797593;
+  --card: #fffaf3;
+  --line: #e9e2da;
+  --line-strong: #dfdad9;
+  --accent: #7c5fa0;
+  --accent-dark: #5f4682;
+  --on-accent: #faf4ed;
+  --soft-green: #e9f0e3;
 }
 
 * { box-sizing: border-box; }
@@ -53,13 +58,13 @@ a { color: var(--accent-dark); }
 .logo b:nth-child(12n+2)  { color: #d81b60; transform: translateY(-3px); }
 .logo b:nth-child(12n+3)  { color: #8e24aa; transform: rotate(3deg); }
 .logo b:nth-child(12n+4)  { color: #5e35b1; }
-.logo b:nth-child(12n+5)  { color: #3949ab; transform: rotate(-3deg); }
+.logo b:nth-child(12n+5)  { color: #4a5cc4; transform: rotate(-3deg); }
 .logo b:nth-child(12n+6)  { color: #1e88e5; transform: translateY(2px); }
 .logo b:nth-child(12n+7)  { color: #00897b; transform: rotate(4deg); }
 .logo b:nth-child(12n+8)  { color: #2e7d32; }
 .logo b:nth-child(12n+9)  { color: #ef6c00; transform: rotate(-2deg); }
 .logo b:nth-child(12n+10) { color: #f4511e; transform: translateY(-2px); }
-.logo b:nth-child(12n+11) { color: #6d4c41; transform: rotate(3deg); }
+.logo b:nth-child(12n+11) { color: #9c5b3a; transform: rotate(3deg); }
 .logo b:nth-child(12n+12) { color: #00838f; }
 
 .tagline {
@@ -95,13 +100,13 @@ a { color: var(--accent-dark); }
 
 .btn.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 4px 0 var(--accent-dark);
 }
 .btn.primary:hover { background: var(--accent-dark); }
 
 .btn.secondary {
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
   border: 2px solid var(--line);
   box-shadow: 0 4px 0 var(--line);
@@ -117,7 +122,7 @@ a { color: var(--accent-dark); }
   height: auto;
   border-radius: 18px;
   border: 1px solid var(--line);
-  box-shadow: 0 12px 40px rgba(43, 43, 56, 0.12);
+  box-shadow: 0 12px 40px rgba(87, 82, 121, 0.14);
 }
 
 section { margin: 56px 0; }
@@ -152,10 +157,10 @@ h3 {
 kbd {
   display: inline-block;
   padding: 0 6px;
-  border: 1px solid #cfcab9;
+  border: 1px solid var(--line-strong);
   border-bottom-width: 3px;
   border-radius: 6px;
-  background: #fff;
+  background: var(--card);
   font: 15px/1.5 "Nunito", "Segoe UI", sans-serif;
   color: var(--ink);
 }
@@ -181,7 +186,7 @@ kbd {
   height: 40px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font: 400 22px/40px "Fredoka", "Nunito", sans-serif;
   text-align: center;
 }
@@ -192,7 +197,7 @@ kbd {
   margin-left: auto;
   margin-right: auto;
   text-align: center;
-  background: #eef6ee;
+  background: var(--soft-green);
   border-radius: 18px;
   padding: 28px 24px;
 }
