@@ -26,6 +26,8 @@ that needs the app.)
   lively it gets, and the app calms down if the computer is set to reduce
   motion.
 - **Big, easy letters** in a size you choose.
+- **Light and dark:** a warm light theme and a soft dark one for the evening,
+  switched with the sun/moon button. Saved pictures always come out light.
 - **Many alphabets:** English and other European languages, Greek, Cyrillic,
   Georgian, Armenian and more. The kid can switch keyboard language in Kid
   Mode (you can turn that off).
@@ -80,6 +82,17 @@ Thank you! ♥
 LockPaperScribbles is free software under the
 [GNU General Public License v3.0 or later](LICENSE). The bundled fonts keep
 their own SIL Open Font License (see `src/fonts/licenses/`).
+
+## Credits
+
+The light and dark themes borrow colors from two lovely open color schemes,
+both under the MIT License (texts in `src/licenses/`):
+
+- **[Rosé Pine](https://rosepinetheme.com)** by mvllow and contributors: the
+  light theme's page and controls (Rosé Pine Dawn) and the dark theme's letter
+  colors (based on Rosé Pine Moon).
+- **[Catppuccin](https://catppuccin.com)**: the dark theme's page and controls
+  (Catppuccin Frappé).
 
 ---
 
@@ -146,7 +159,7 @@ swing, hop, shimmer, twinkle). Letters of a word share their motion and move
 Effects: Backspace makes the letter fly away, Space makes the finished word
 hop, Enter makes the line wave, and sparkles burst where a letter lands.
 
-**Animations → Choose…** sets how lively it is (Calm: letters only move as
+The **Animations** button sets how lively it is (Calm: letters only move as
 they appear; Gentle: they move for ~5 s, then rest; Lively: the newest keep
 moving), which entrances, motions and effects are used, and whether to follow
 the computer's reduce-motion setting (on by default: letters then only fade
@@ -213,7 +226,7 @@ Cyrillic, Georgian, Armenian and Ethiopic. Right-to-left scripts and scripts
 whose letters join or stack (Arabic, Hebrew, Indic, Thai) and Chinese/Japanese/
 Korean aren't supported.
 
-Grown-ups pick fonts in the app: **Fonts → Choose…** sets the Normal-mode font
+Grown-ups pick fonts in the app: the **Fonts** button sets the Normal-mode font
 and which fonts Funky/Animated modes use. Each card shows boxes for the
 languages the font can write, and the chips above the grid filter by language.
 "Thick fonts" / "Thin fonts" tick boxes keep Funky from mixing very heavy and

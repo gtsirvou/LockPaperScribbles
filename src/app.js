@@ -76,10 +76,17 @@ const IDLE_LIMIT = 50;        // only the newest animated letters keep moving
 const ENTER_SECONDS = 0.6;
 
 // Bright colors that stay readable on the cream page.
-const PALETTE = [
-  '#e53935', '#d81b60', '#8e24aa', '#5e35b1', '#3949ab', '#1e88e5',
-  '#00897b', '#2e7d32', '#ef6c00', '#f4511e', '#6d4c41', '#00838f',
+// Letter colors. Each letter keeps a number (L.k), not a shade, and is
+// painted with var(--c<k>), so switching the theme recolors every letter.
+// The shades live in style.css; the light ones are repeated here because
+// saved pictures are always drawn in the light theme.
+const LIGHT_PALETTE = [
+  '#e53935', '#d81b60', '#8e24aa', '#5e35b1', '#4a5cc4', '#1e88e5',
+  '#00897b', '#2e7d32', '#ef6c00', '#f4511e', '#9c5b3a', '#00838f',
 ];
+const LIGHT_PAPER = '#faf4ed';
+const LIGHT_INK = '#575279';
+const PALETTE = LIGHT_PALETTE.map((_, i) => `var(--c${i})`);
 
 // All bundled OFL fonts and the language groups, from src/fonts/fonts.js:
 // FONTS = [{ family, langs: [lang id], ranges: [[from, to] code points] }].
@@ -150,6 +157,7 @@ const DEFAULT_SETTINGS = {
   mode: 'normal',
   fonts: DEFAULT_FONTS,
   allowLayout: true,   // kid may switch keyboard language in Kid Mode
+  theme: 'light',      // 'light' or 'dark'
   anim: DEFAULT_ANIM,
 };
 
@@ -258,7 +266,10 @@ function buildEl(L) {
   }
   el.className = 'ch';
   el.textContent = L.c;
-  if (L.k != null) el.style.color = PALETTE[L.k % PALETTE.length];
+  if (L.k != null) {
+    el.dataset.k = L.k % PALETTE.length;
+    el.style.color = PALETTE[el.dataset.k];
+  }
   // A font removed from the app falls back to the normal font.
   // Letters keep their font even if it is later unticked in the picker.
   if (typeof L.f === 'string' && hasFont(L.f)) {
@@ -1498,13 +1509,14 @@ function drawPage() {
     canvas.height = Math.round(cssH * scale);
     const ctx = canvas.getContext('2d');
     ctx.scale(scale, scale);
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#fffdf6';
+    // Always the light theme: it prints well and needs little ink.
+    ctx.fillStyle = LIGHT_PAPER;
     ctx.fillRect(0, 0, cssW, cssH);
     ctx.textBaseline = 'alphabetic';
     for (const { el, r } of items) {
       const cs = getComputedStyle(el);
       ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-      ctx.fillStyle = cs.color;
+      ctx.fillStyle = el.dataset.k != null ? LIGHT_PALETTE[el.dataset.k] : LIGHT_INK;
       const m = ctx.measureText(el.textContent);
       // Same place as the page: the baseline sits half the leading plus the
       // font's ascent below the top of the letter's line box.
@@ -1695,6 +1707,20 @@ function checkMotion() {
 reduceQuery.addEventListener('change', checkMotion);
 window.addEventListener('focus', checkMotion);
 
+// ---------- Light / dark theme ----------
+function applyTheme() {
+  const dark = settings.theme === 'dark';
+  document.documentElement.classList.toggle('dark', dark);
+  const t = $('theme-toggle');
+  t.setAttribute('aria-checked', String(dark));
+  t.title = dark ? 'Dark theme. Click for light.' : 'Light theme. Click for dark.';
+}
+$('theme-toggle').addEventListener('click', () => {
+  settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+  applyTheme();
+  scheduleSave();
+});
+
 $('allow-layout').addEventListener('change', e => {
   settings.allowLayout = e.target.checked;
   scheduleSave();
@@ -1734,6 +1760,8 @@ listen('lock-note', ev => {
 (async function init() {
   await loadUserFonts();
   await loadState();
+  if (settings.theme !== 'dark') settings.theme = 'light';
+  applyTheme();
   platformNotes = (await invoke('platform_info').catch(() => null)) || { notes: [] };
   renderNotes(platformNotes.notes || [], platformNotes.session === 'wayland');
   document.documentElement.style.setProperty('--size', `${settings.size}px`);
