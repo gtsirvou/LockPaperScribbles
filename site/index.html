@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>LockPaperScribbles: a safe, playful writing app for small kids</title>
+  <meta name="description" content="Kids bash the keyboard and watch colorful, dancing letters appear, locked safely inside the app. Free and open source for Windows and Linux.">
+  <meta property="og:title" content="LockPaperScribbles">
+  <meta property="og:description" content="A safe, playful writing app for small kids. Free for Windows and Linux.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gtsirvou.github.io/LockPaperScribbles/">
+  <meta property="og:image" content="https://gtsirvou.github.io/LockPaperScribbles/screenshot.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="hero">
+    <h1 class="logo" aria-label="LockPaperScribbles">
+      <span aria-hidden="true"><b>L</b><b>o</b><b>c</b><b>k</b><b>P</b><b>a</b><b>p</b><b>e</b><b>r</b><b>S</b><b>c</b><b>r</b><b>i</b><b>b</b><b>b</b><b>l</b><b>e</b><b>s</b></span>
+    </h1>
+    <p class="tagline">A safe, playful writing app for small kids.</p>
+    <p class="lead">A grown-up starts <strong>Kid Mode</strong> and the app takes over the screen.
+      The kid can bash away at the keyboard and watch colorful letters appear,
+      with no way to close the app or mess up anything else on the computer.</p>
+  </header>
+
+  <main>
+    <figure class="shot">
+      <img src="demo.gif" width="900" height="400"
+           alt="Kid Mode in action: &quot;Look Mom! I can write but can't touch the settings!&quot; typed in plain, colorful, funky and animated letters; a typo flies away, the letters wiggle, and the eraser button clears the page">
+    </figure>
+
+    <div class="buttons" id="download">
+      <a class="btn primary" href="https://github.com/gtsirvou/LockPaperScribbles/releases/latest/download/LockPaperScribbles.exe">
+        <span class="btn-main">Download for Windows</span>
+        <span class="btn-sub">Executable file, nothing to install</span>
+      </a>
+      <a class="btn primary" href="https://github.com/gtsirvou/LockPaperScribbles/releases/latest/download/LockPaperScribbles-x86_64.AppImage">
+        <span class="btn-main">Download for Linux</span>
+        <span class="btn-sub">AppImage file</span>
+      </a>
+      <a class="btn secondary" href="demo/">
+        <span class="btn-main">Try it in your browser</span>
+        <span class="btn-sub">No download needed</span>
+      </a>
+    </div>
+    <p class="small center">Free and open source. No ads, no accounts, no internet needed.</p>
+
+    <section>
+      <h2>What it does</h2>
+      <ul class="cards">
+        <li><h3>🔒 Safe Kid Mode</h3>
+          <p>No switching apps, closing the window or opening menus. A grown-up leaves with
+          <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd>, and you can change those keys.</p></li>
+        <li><h3>🎨 Four writing styles</h3>
+          <p>Big buttons the kid can press: <strong>normal</strong>, <strong>colorful</strong>,
+          <strong>funky</strong> (a different font for every letter) and <strong>animated</strong>.</p></li>
+        <li><h3>✨ Letters that dance</h3>
+          <p>Letters pop and bounce in, deleted ones fly away, and sparkles burst as they land.
+          Grown-ups choose how lively it gets.</p></li>
+        <li><h3>🔤 Big letters, many alphabets</h3>
+          <p>Letters in a size you choose, in English, other European languages, Greek, Cyrillic,
+          Georgian, Armenian and more.</p></li>
+        <li><h3>🖋️ Lots of fonts</h3>
+          <p>73 kid-friendly fonts built in. Add fonts from your computer and pick the ones the app uses.</p></li>
+        <li><h3>🖼️ Keep their work</h3>
+          <p>The page saves by itself. Save it as a picture with one button, or with
+          <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>P</kbd> during Kid Mode.</p></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>How to use it</h2>
+      <ol class="steps">
+        <li><strong>Download</strong> the app for your computer and open it.
+          <span class="note">On Windows, if you see “Windows protected your PC”, click
+          <em>More info → Run anyway</em>; the app isn't signed yet. On Linux, allow the file
+          to run as a program first (right-click → Properties → Permissions).</span></li>
+        <li><strong>Click Start Kid Mode</strong> and hand over the keyboard.</li>
+        <li><strong>To get out,</strong> press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd>.</li>
+      </ol>
+    </section>
+
+    <section class="private">
+      <h2>Private by design</h2>
+      <p>The app never goes online. There are no ads, accounts or tracking, and nothing your
+      kid writes leaves the computer. The code is open for anyone to check.</p>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      <a href="https://github.com/gtsirvou/LockPaperScribbles">Source code on GitHub</a> ·
+      <a href="https://github.com/gtsirvou/LockPaperScribbles/releases">All versions</a> ·
+      <a href="https://github.com/gtsirvou/LockPaperScribbles/issues">Report a problem</a> ·
+      <a href="https://github.com/gtsirvou/LockPaperScribbles/blob/main/CODE_SIGNING_POLICY.md">Code signing policy</a>
+    </p>
+    <p class="small">LockPaperScribbles is free software under the GPL-3.0 licence. Fonts keep their own open licences (OFL).</p>
+  </footer>
+</body>
+</html>

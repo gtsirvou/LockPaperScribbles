@@ -1,6 +1,8 @@
-# Publishes the online demo (the app's page, run in a plain browser) to
-# GitHub Pages: https://gtsirvou.github.io/LockPaperScribbles/
-# In a browser nothing is locked; the page says so and links to the app.
+# Publishes the website to GitHub Pages:
+#   https://gtsirvou.github.io/LockPaperScribbles/       landing page (site/)
+#   https://gtsirvou.github.io/LockPaperScribbles/demo/  online demo: the app's
+#     page (src/) run in a plain browser. Nothing is locked there; the page
+#     says so and links to the download.
 #
 # Needs Settings -> Pages -> Source: "GitHub Actions" (set once by hand).
 # The repository uses Git's SHA-256 format, so the code is fetched with a
@@ -11,7 +13,7 @@ name: Demo
 on:
   push:
     branches: [main]
-    paths: ['src/**', '.github/workflows/demo.yml']
+    paths: ['src/**', 'site/**', 'docs/demo.gif', 'docs/screenshot.png', '.github/workflows/demo.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,10 +38,13 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "::error::checked-out commit differs from $GITHUB_SHA"; exit 1; }
       - name: Prepare the site
         run: |
-          cp -r src site
-          touch site/.nojekyll
+          mkdir -p _site
+          cp -r site/. _site/
+          cp -r src _site/demo
+          cp docs/demo.gif docs/screenshot.png _site/
+          touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

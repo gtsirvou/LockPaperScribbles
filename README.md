@@ -7,7 +7,7 @@ else on the computer.
 
 ![Kid Mode in action: "Look Mom! I can write but can't touch the settings!" typed in plain, colorful, funky and animated letters; a typo flies away, the letters wiggle, and the eraser button clears the page](docs/demo.gif)
 
-**[▶ Try it in your browser](https://gtsirvou.github.io/LockPaperScribbles/)**: play with the
+**[▶ Try it in your browser](https://gtsirvou.github.io/LockPaperScribbles/demo/)**: play with the
 writing styles before downloading. (The browser version can't lock anything;
 that needs the app.)
 
@@ -43,7 +43,8 @@ that needs the app.)
 
 ## Run it
 
-Just want a look first? [Try the browser demo](https://gtsirvou.github.io/LockPaperScribbles/).
+Just want a look first? [Try the browser demo](https://gtsirvou.github.io/LockPaperScribbles/demo/).
+The app also has a [website](https://gtsirvou.github.io/LockPaperScribbles/).
 
 **Windows:** [⬇ Download LockPaperScribbles.exe](https://github.com/gtsirvou/LockPaperScribbles/releases/latest/download/LockPaperScribbles.exe)
 and double-click it. If Windows says it "protected your PC", click
@@ -290,6 +291,7 @@ src-tauri/src/
   lock/lin.rs        Linux GDK keyboard/pointer grab
 .github/workflows/
   build.yml          builds the exe and AppImage; publishes releases on v* tags
-  demo.yml           publishes src/ as the browser demo on GitHub Pages
+  demo.yml           publishes the website (site/) and the browser demo (src/) on GitHub Pages
+site/                the website's landing page (index.html, site.css)
 docs/                README pictures (demo.gif, screenshot.png)
 ```

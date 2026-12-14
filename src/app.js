@@ -19,7 +19,7 @@ const previewFonts = new Map();
 // The same page runs as the online demo (GitHub Pages) and as the local dev
 // preview (scripts/preview-server.mjs on localhost).
 const WEB_DEMO = !TAURI && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const APP_URL = 'https://github.com/gtsirvou/LockPaperScribbles#run-it';
+const APP_URL = 'https://gtsirvou.github.io/LockPaperScribbles/#download';
 
 async function previewInvoke(cmd, args, opts) {
   switch (cmd) {
