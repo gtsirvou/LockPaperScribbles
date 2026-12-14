@@ -14,43 +14,14 @@
 
     <div class="group">
       <span class="label">Exit keys</span>
-      <span id="combo-text" class="combo"></span>
-      <button id="combo-change" class="small" tabindex="-1">Change</button>
+      <button id="combo-change" class="small combo" tabindex="-1" title="Keys that end Kid Mode. Click to change."></button>
     </div>
 
     <div class="group">
       <span class="label">Save picture</span>
       <button id="save-now" class="small" tabindex="-1">Save now</button>
       <button id="open-pictures" class="small" tabindex="-1">Open folder</button>
-      <span class="hint-inline">Kid Mode keys:</span>
-      <span id="save-combo-text" class="combo"></span>
-      <button id="save-combo-change" class="small" tabindex="-1">Change</button>
-    </div>
-
-    <div class="group">
-      <label class="label" for="size">Letter size</label>
-      <input id="size" type="range" min="40" max="180" step="4" />
-    </div>
-
-    <div class="group">
-      <label title="In Kid Mode: Alt+Shift, Win+Space or Ctrl+Shift switch the keyboard language">
-        <input type="checkbox" id="allow-layout" /> Kid can switch keyboard language</label>
-    </div>
-
-    <div class="group" id="mode-toggles">
-      <span class="label">Modes</span>
-    </div>
-
-    <div class="group">
-      <span class="label">Fonts</span>
-      <span id="fonts-summary"></span>
-      <button id="fonts-open" class="small" tabindex="-1">Choose…</button>
-    </div>
-
-    <div class="group">
-      <span class="label">Animations</span>
-      <span id="anim-summary"></span>
-      <button id="anim-open" class="small" tabindex="-1">Choose…</button>
+      <button id="save-combo-change" class="small combo" tabindex="-1" title="Keys that save a picture in Kid Mode. Click to change."></button>
     </div>
 
     <div class="group">
@@ -60,6 +31,24 @@
         <button id="new-page-yes" class="small danger" tabindex="-1">Yes, clear</button>
         <button id="new-page-no" class="small" tabindex="-1">No</button>
       </span>
+    </div>
+
+    <div class="row-break" aria-hidden="true"></div>
+    <div class="group settings-box">
+      <div class="group" id="mode-toggles">
+        <span class="label">Modes</span>
+      </div>
+      <span class="sep" aria-hidden="true"></span>
+      <button id="fonts-open" class="small" tabindex="-1">Fonts</button>
+      <label class="group" title="Letter size">
+        <span class="label">Size</span>
+        <input id="size" type="range" min="40" max="180" step="4" />
+      </label>
+      <span class="sep" aria-hidden="true"></span>
+      <button id="anim-open" class="small" tabindex="-1">Animations</button>
+      <span class="sep" aria-hidden="true"></span>
+      <label title="In Kid Mode: Alt+Shift, Win+Space or Ctrl+Shift switch the keyboard language">
+        <input type="checkbox" id="allow-layout" /> Kid can switch keyboard language</label>
     </div>
 
     <ul id="notes"></ul>

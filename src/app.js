@@ -674,6 +674,12 @@ function renderModeToggles() {
 }
 
 // ---------- Exit combination ----------
+/** The exit and save buttons show their keys; clicking one changes them. */
+function showCombos() {
+  $('combo-change').textContent = comboText(settings.combo);
+  $('save-combo-change').textContent = comboText(settings.saveCombo);
+}
+
 function codeLabel(code) {
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^Digit\d$/.test(code)) return code.slice(5);
@@ -729,8 +735,7 @@ function onRecordKey(e) {
     return;
   }
   settings[recordingFor] = combo;
-  $('combo-text').textContent = comboText(settings.combo);
-  $('save-combo-text').textContent = comboText(settings.saveCombo);
+  showCombos();
   saveNow();
   stopRecording();
 }
@@ -792,7 +797,7 @@ function fontSummaryText() {
 }
 
 function updateFontSummaries() {
-  $('fonts-summary').textContent = fontSummaryText();
+  $('fonts-open').title = fontSummaryText();
   $('font-panel-summary').textContent = fontSummaryText();
 }
 
@@ -1273,7 +1278,7 @@ function animSummaryText() {
 function animChanged({ rerender = false } = {}) {
   lastMotion = motion();
   document.body.classList.toggle('reduce-motion', motion() === 'reduced');
-  $('anim-summary').textContent = animSummaryText();
+  $('anim-open').title = animSummaryText();
   if (rerender) renderAll();
   if (animPanelOpen) renderAnimPanel();
   scheduleSave();
@@ -1734,13 +1739,12 @@ listen('lock-note', ev => {
   document.documentElement.style.setProperty('--size', `${settings.size}px`);
   sizeInput.value = settings.size;
   $('allow-layout').checked = settings.allowLayout !== false;
-  $('combo-text').textContent = comboText(settings.combo);
-  $('save-combo-text').textContent = comboText(settings.saveCombo);
+  showCombos();
   if (!TAURI) $('open-pictures').hidden = true;
   applyNormalFont();
   updateFontSummaries();
   document.body.classList.toggle('reduce-motion', motion() === 'reduced');
-  $('anim-summary').textContent = animSummaryText();
+  $('anim-open').title = animSummaryText();
   checkMotion();
   renderModeToggles();
   renderModes();
