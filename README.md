@@ -49,7 +49,7 @@ Just want a look first? [Try the browser demo](https://gtsirvou.github.io/LockPa
 and double-click it. If Windows says it "protected your PC", click
 **More info → Run anyway** (the app isn't signed yet).
 
-**Linux (still testing):** [⬇ Download LockPaperScribbles-x86_64.AppImage](https://github.com/gtsirvou/LockPaperScribbles/releases/latest/download/LockPaperScribbles-x86_64.AppImage),
+**Linux (tested on COSMIC desktop and Arch Hyprland):** [⬇ Download LockPaperScribbles-x86_64.AppImage](https://github.com/gtsirvou/LockPaperScribbles/releases/latest/download/LockPaperScribbles-x86_64.AppImage),
 right-click it → **Properties → Permissions** → tick **Allow executing as
 program**, then double-click it.
 
