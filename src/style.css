@@ -111,7 +111,7 @@ button:focus { outline: none; }
   border-bottom: 1px solid var(--line);
   font-size: 15px;
 }
-body.kid #parent-bar { display: none; }
+body.kid #parent-bar, body.kid .theme-switch { display: none; }
 
 .start-kid {
   background: var(--accent);
@@ -161,8 +161,11 @@ input[type=checkbox], input[type=range], input[type=radio] { accent-color: var(-
 
 /* Light / dark switch: a sun and a moon, the knob covers the current one. */
 .theme-switch {
-  position: relative;
-  margin-left: auto;
+  position: fixed;
+  right: 28px;          /* clear of the page's scrollbar */
+  bottom: 22px;
+  z-index: 6;           /* above the page, under the Fonts/Animations screens */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
   width: 50px;
   height: 30px;
   padding: 0;

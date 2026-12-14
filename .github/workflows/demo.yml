@@ -13,7 +13,7 @@ name: Demo
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'site/**', 'docs/demo.gif', 'docs/screenshot.png', '.github/workflows/demo.yml']
+    paths: ['src/**', 'site/**', 'docs/demo.gif', 'docs/screenshot.png', 'src-tauri/tauri.conf.json', '.github/workflows/demo.yml']
   workflow_dispatch:
 
 permissions:
@@ -43,6 +43,10 @@ jobs:
           cp -r src _site/demo
           cp docs/demo.gif docs/screenshot.png _site/
           touch _site/.nojekyll
+          # The download buttons show the app's version, from tauri.conf.json.
+          version=$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')
+          sed -i -E "s|<span class=\"ver\">[^<]*</span>|<span class=\"ver\">v$version</span>|g" _site/index.html
+          grep -c "<span class=\"ver\">v$version</span>" _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -45,6 +45,8 @@ that needs the app.)
 
 ## Run it
 
+**Latest version: 0.1.5.** Check back for a new version!
+
 Just want a look first? [Try the browser demo](https://gtsirvou.github.io/LockPaperScribbles/demo/).
 The app also has a [website](https://gtsirvou.github.io/LockPaperScribbles/).
 
@@ -282,7 +284,11 @@ AppImage to `dist/`. Its output is saved to `build-linux.log`.
 
 **Releases:** pushing a tag like `v0.2.0` (matching the version in
 `src-tauri/tauri.conf.json`) makes GitHub Actions build both files and publish
-the release. Every push to `main` also builds both, as downloadable workflow
+the release. Bump the version in `package.json`, `package-lock.json`,
+`src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`,
+and the **Latest version** line under *Run it* above. The app's title bar takes
+its version from the build; the website's download buttons take theirs from
+`tauri.conf.json` when the site is published. Every push to `main` also builds both, as downloadable workflow
 artifacts kept for 7 days.
 
 `node scripts/preview-server.mjs` serves the UI on http://localhost:5178 for quick

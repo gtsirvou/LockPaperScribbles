@@ -146,6 +146,14 @@ fn main() {
             export::export_png,
             export::open_export_dir
         ])
+        .setup(|app| {
+            // Show the version next to the name in the title bar.
+            if let Some(w) = app.get_webview_window("main") {
+                let title = format!("LockPaperScribbles {}", app.package_info().version);
+                let _ = w.set_title(&title);
+            }
+            Ok(())
+        })
         .on_window_event(|_window, event| {
             // The window cannot be closed while Kid Mode is on.
             if let WindowEvent::CloseRequested { api, .. } = event {
