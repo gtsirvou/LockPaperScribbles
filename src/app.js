@@ -102,12 +102,15 @@ const langsFor = ranges => LANGS
   .filter(l => [...l.sample].every(ch => fontCovers({ ranges }, ch.codePointAt(0))))
   .map(l => l.id);
 // After the chosen font, letters it can't draw come from these.
-const FALLBACK_FONTS = '"Noto Sans", "Noto Sans Georgian", "Noto Sans Armenian", ' +
-  '"Noto Sans Ethiopic", "Segoe UI", sans-serif';
+// Google Sans covers every language group in the picker.
+const FALLBACK_FONTS = '"Google Sans", "Noto Sans Georgian", "Agbalumo", "Segoe UI", sans-serif';
 const DEFAULT_FONTS = {
-  normal: 'Didact Gothic',
-  funky: ['Caveat', 'Chewy', 'Bungee', 'Pacifico', 'Press Start 2P',
-          'Bangers', 'Amatic SC', 'Oi', 'Mynerve', 'Luckiest Guy'],
+  normal: 'Google Sans',
+  funky: ['Pacifico', 'Press Start 2P', 'Chewy', 'Bubblegum Sans', 'Gochi Hand',
+          'Comic Relief', 'Playpen Sans', 'Mansalva', 'Bagel Fat One', 'Cherry Bomb One',
+          'Knewave', 'Fontdiner Swanky', 'Chelsea Market', 'Annie Use Your Telescope',
+          'Atma', 'Barriecito', 'Hachi Maru Pop', 'Hi Melody', 'Love Ya Like A Sister',
+          'Mountains of Christmas', 'Righteous', 'Underdog', 'Handjet', 'Oi'],
   useThick: true,   // Funky may pick thick fonts
   useThin: true,    // … and thin ones
 };
@@ -627,11 +630,31 @@ function modeButtonContent(mode) {
     b.style.color = PALETTE[5];
   }
   if (mode === 'funky' || mode === 'animated') {
-    a.style.fontFamily = '"Bungee", var(--normal-font)';
-    b.style.fontFamily = '"Pacifico", var(--normal-font)';
+    const funky = mode === 'funky';
+    a.style.fontFamily = `"${funky ? 'Cherry Bomb One' : 'Agbalumo'}", var(--normal-font)`;
+    b.style.fontFamily = `"${funky ? 'Fontdiner Swanky' : 'Mansalva'}", var(--normal-font)`;
     b.style.color = PALETTE[7];
   }
   return [a, b];
+}
+
+// Wide fonts (like Oi) would push "Aa" onto two lines: shrink the preview
+// until it fits its button. Runs again once web fonts have loaded.
+function fitModeButtons() {
+  const range = document.createRange();
+  for (const btn of document.querySelectorAll('#modes .mode-btn:not(.clear-btn)')) {
+    btn.style.fontSize = '';
+    const cs = getComputedStyle(btn);
+    const room = btn.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    let size = parseFloat(cs.fontSize);
+    range.selectNodeContents(btn);
+    // Measured without the hover/active zoom, which scales everything alike.
+    const wide = () => range.getBoundingClientRect().width / (btn.getBoundingClientRect().width / btn.offsetWidth || 1);
+    while (wide() > room && size > 14) {
+      size -= 2;
+      btn.style.fontSize = size + 'px';
+    }
+  }
 }
 
 function renderModes() {
@@ -662,6 +685,8 @@ function renderModes() {
   clear.disabled = !letters.length;
   clear.addEventListener('click', clearWithFx);
   nav.appendChild(clear);
+  fitModeButtons();
+  document.fonts.ready.then(fitModeButtons);
 }
 
 function renderModeToggles() {
@@ -791,13 +816,18 @@ async function classifyFonts(list = FONTS) {
     runs.sort((a, b) => a - b);
     const stroke = (runs[runs.length >> 1] || 0) / size;
     FONT_INK.set(f.family, +stroke.toFixed(3));
-    FONT_WEIGHT.set(f.family, stroke >= THICK_STROKE ? 'thick' : stroke <= THIN_STROKE ? 'thin' : 'regular');
+    // Chunky fonts with see-through patterns (the Rubik display fonts) fool
+    // the stroke measure; they look thick on the page.
+    const chunky = f.family.startsWith('Rubik');
+    FONT_WEIGHT.set(f.family, chunky || stroke >= THICK_STROKE ? 'thick' : stroke <= THIN_STROKE ? 'thin' : 'regular');
   }
 }
 
 function applyNormalFont() {
   document.documentElement.style.setProperty(
     '--normal-font', `"${settings.fonts.normal}", ${FALLBACK_FONTS}`);
+  fitModeButtons();
+  document.fonts.load(`38px "${settings.fonts.normal}"`).then(fitModeButtons, () => {});
 }
 
 function fontSummaryText() {

@@ -1,6 +1,6 @@
 :root {
   --size: 80px;
-  --normal-font: "Didact Gothic", "Segoe UI", "Noto Sans", sans-serif;
+  --normal-font: "Google Sans", "Segoe UI", sans-serif;
 }
 
 /* ---------- Themes ----------
@@ -231,6 +231,9 @@ button.combo { font-size: 13px; padding: 4px 9px; }
   border-radius: 20px;
   color: var(--ink);
   font-family: var(--normal-font);
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0 4px;
   transition: transform .12s, border-color .12s;
 }
 .mode-btn:hover { transform: scale(1.06); }
@@ -634,7 +637,7 @@ body.reduce-motion .mode-btn.animated span { animation: none; }
   text-align: center;
   font-size: 40px;
   line-height: 1.2;
-  font-family: "Bungee", var(--normal-font);
+  font-family: "Dela Gothic One", var(--normal-font);
   transform-origin: 50% 70%;
 }
 .fx-list { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }

@@ -31,7 +31,7 @@ that needs the app.)
 - **Many alphabets:** English and other European languages, Greek, Cyrillic,
   Georgian, Armenian and more. The kid can switch keyboard language in Kid
   Mode (you can turn that off).
-- **Lots of fonts:** 73 kid-friendly fonts built in. You can also add fonts
+- **Lots of fonts:** 55 kid-friendly fonts built in. You can also add fonts
   from your computer and choose which ones the app uses.
 - **Easy clearing:** an eraser button wipes the page, or press **Ctrl + A**
   then **Backspace**.
@@ -221,7 +221,7 @@ Found a problem? See [SECURITY.md](SECURITY.md).
 
 ### Fonts
 
-73 fonts are bundled (all SIL Open Font License 1.1; licence texts in
+55 fonts are bundled (all SIL Open Font License 1.1; licence texts in
 `src/fonts/licenses/`), covering left-to-right alphabets: Latin (Western,
 Nordic, Central European, Baltic, Turkish, Romanian, Vietnamese), Greek,
 Cyrillic, Georgian, Armenian and Ethiopic. Right-to-left scripts and scripts
@@ -232,11 +232,17 @@ Grown-ups pick fonts in the app: the **Fonts** button sets the Normal-mode font
 and which fonts Funky/Animated modes use. Each card shows boxes for the
 languages the font can write, and the chips above the grid filter by language.
 "Thick fonts" / "Thin fonts" tick boxes keep Funky from mixing very heavy and
-very light fonts (the app sorts fonts by measuring their stroke width).
-Defaults: Didact Gothic for Normal; Caveat, Chewy, Bungee, Pacifico, Press
-Start 2P, Bangers, Amatic SC, Oi, Mynerve and Luckiest Guy for Funky. Funky
-only gives a letter a font that can draw it; letters no picked font covers use
-the Normal font, then Noto Sans (Georgian, Armenian, Ethiopic versions too).
+very light fonts (the app sorts fonts by measuring their stroke width; the
+Rubik display fonts always count as thick).
+Defaults: Google Sans for Normal (it covers every language above); for Funky,
+24 eye-catching fonts mixing heavy and light: Pacifico, Press Start 2P, Chewy,
+Bubblegum Sans, Gochi Hand, Comic Relief, Playpen Sans, Mansalva, Bagel Fat One,
+Cherry Bomb One, Knewave, Fontdiner Swanky, Chelsea Market, Annie Use Your
+Telescope, Atma, Barriecito, Hachi Maru Pop, Hi Melody, Love Ya Like A Sister,
+Mountains of Christmas, Righteous, Underdog, Handjet and Oi. Funky only gives a letter a font
+that can draw it; letters no picked font covers use the Normal font, then
+Google Sans, Noto Sans Georgian and Agbalumo. Free fonts with Georgian,
+Armenian or Ethiopic letters are rare: 2–4 bundled fonts cover each.
 
 **Adding your own fonts (no rebuild):** the font picker has two buttons.
 
