@@ -33,6 +33,12 @@ static THREAD_ID: AtomicU32 = AtomicU32::new(0);
 static HWND_VAL: AtomicIsize = AtomicIsize::new(0);
 static HELPER: Mutex<Option<Child>> = Mutex::new(None);
 static ENFORCER: Mutex<Option<std::thread::Thread>> = Mutex::new(None);
+/// What the helper was started with, to start it again after a lock screen.
+static HELPER_ARGS: Mutex<Option<(AppHandle, u8, u16, bool)>> = Mutex::new(None);
+static WINDOW: Mutex<Option<WebviewWindow>> = Mutex::new(None);
+/// Set while Task Manager is in front and our window has stepped down from
+/// always-on-top so the parent can see it.
+static TOPMOST_DROPPED: AtomicBool = AtomicBool::new(false);
 
 // ---------- Helper side ----------
 static MODS: AtomicU8 = AtomicU8::new(0);
@@ -74,6 +80,7 @@ pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo, allow_layo
         }
     };
     HWND_VAL.store(hwnd, Ordering::SeqCst);
+    *WINDOW.lock().unwrap() = Some(window.clone());
 
     if ACTIVE.swap(true, Ordering::SeqCst) {
         return LockReport { level: "full", notes };
@@ -83,6 +90,7 @@ pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo, allow_layo
         debug_log("hook skipped (LPS_SKIP)");
         true
     } else {
+        *HELPER_ARGS.lock().unwrap() = Some((app.clone(), mods, vk, allow_layout));
         match start_helper(app, mods, vk, allow_layout) {
             Ok(()) => true,
             Err(e) => {
@@ -96,10 +104,33 @@ pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo, allow_layo
     // another window comes to the front (see on_foreground), and otherwise
     // checks 4 times a second.
     let skip_enforce = crate::skipped("enforce");
+    //
+    // Win+L and Ctrl+Alt+Del switch to Windows' secure screen. While it is
+    // up we leave everything alone (no focus fights with the lock screen).
+    // The keyboard guard never sees the keys being let go over there, so it
+    // would think Win or Ctrl+Alt are still held and block every key; when
+    // we are back, start it afresh and give the page focus again.
     let enforcer = std::thread::spawn(move || unsafe {
+        let mut away = false;
         while ACTIVE.load(Ordering::SeqCst) {
-            if !skip_enforce {
-                enforce();
+            if !on_user_desktop() {
+                if !away {
+                    debug_log("secure screen (locked or Ctrl+Alt+Del): pausing");
+                    ClipCursor(std::ptr::null());
+                }
+                away = true;
+            } else {
+                if away {
+                    away = false;
+                    debug_log("back from the secure screen: restarting the keyboard guard");
+                    restart_helper();
+                    if let Some(w) = WINDOW.lock().unwrap().as_ref() {
+                        let _ = w.set_focus();
+                    }
+                }
+                if !skip_enforce {
+                    enforce();
+                }
             }
             std::thread::park_timeout(std::time::Duration::from_millis(250));
         }
@@ -117,18 +148,12 @@ pub fn engage(app: &AppHandle, window: &WebviewWindow, combo: &Combo, allow_layo
 
 pub fn release(_app: &AppHandle) {
     if ACTIVE.swap(false, Ordering::SeqCst) {
-        if let Some(mut child) = HELPER.lock().unwrap().take() {
-            // Closing its stdin tells the helper to quit; make sure it does.
-            drop(child.stdin.take());
-            for _ in 0..50 {
-                if matches!(child.try_wait(), Ok(Some(_))) {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            let _ = child.kill();
-            let _ = child.wait();
+        if let Some(child) = HELPER.lock().unwrap().take() {
+            stop_helper(child);
         }
+        *HELPER_ARGS.lock().unwrap() = None;
+        *WINDOW.lock().unwrap() = None;
+        TOPMOST_DROPPED.store(false, Ordering::SeqCst);
         let tid = THREAD_ID.swap(0, Ordering::SeqCst);
         unsafe {
             if tid != 0 {
@@ -140,6 +165,70 @@ pub fn release(_app: &AppHandle) {
             t.unpark();
         }
     }
+}
+
+/// Closing its stdin tells the helper to quit; make sure it does.
+fn stop_helper(mut child: Child) {
+    drop(child.stdin.take());
+    for _ in 0..50 {
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Replaces the helper with a fresh one: a new hook with no memory of keys
+/// that were pressed before a lock screen.
+fn restart_helper() {
+    let Some((app, mods, vk, allow_layout)) = HELPER_ARGS.lock().unwrap().clone() else {
+        return;
+    };
+    if let Some(child) = HELPER.lock().unwrap().take() {
+        stop_helper(child);
+    }
+    match start_helper(&app, mods, vk, allow_layout) {
+        Ok(()) => debug_log("helper restarted"),
+        Err(e) => debug_log(&format!("helper restart failed: {e}")),
+    }
+    // Kid Mode may have ended while we were restarting.
+    if !ACTIVE.load(Ordering::SeqCst) {
+        if let Some(child) = HELPER.lock().unwrap().take() {
+            stop_helper(child);
+        }
+    }
+}
+
+/// False while Windows shows its secure screen (lock screen, Ctrl+Alt+Del,
+/// UAC prompts): then the input desktop is not the normal "Default" one, or
+/// we may not even open it.
+unsafe fn on_user_desktop() -> bool {
+    use windows_sys::Win32::System::StationsAndDesktops::{
+        CloseDesktop, GetUserObjectInformationW, OpenInputDesktop, DESKTOP_READOBJECTS, UOI_NAME,
+    };
+    let desk = OpenInputDesktop(0, 0, DESKTOP_READOBJECTS);
+    if desk.is_null() {
+        return false;
+    }
+    let mut buf = [0u16; 64];
+    let mut need = 0u32;
+    let ok = GetUserObjectInformationW(desk, UOI_NAME, buf.as_mut_ptr().cast(), (buf.len() * 2) as u32, &mut need) != 0;
+    CloseDesktop(desk);
+    if !ok {
+        return true;
+    }
+    let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    String::from_utf16_lossy(&buf[..n]).eq_ignore_ascii_case("Default")
+}
+
+/// Whether this window is Task Manager or one of its dialogs.
+unsafe fn is_task_manager(h: HWND) -> bool {
+    if h.is_null() {
+        return false;
+    }
+    class_of(h) == "TaskManagerWindow" || class_of(GetAncestor(h, GA_ROOTOWNER)) == "TaskManagerWindow"
 }
 
 /// Starts the hook helper and waits until it reports that the hook is on.
@@ -305,11 +394,26 @@ unsafe fn enforce() {
     if hwnd.is_null() {
         return;
     }
+    // Ctrl+Alt+Del then Task Manager is the parent's way out if all else
+    // fails: let it come to the front, free the mouse, and step down from
+    // always-on-top so it is not hidden behind our full-screen window.
+    let fg = GetForegroundWindow();
+    let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+    if is_task_manager(fg) {
+        ClipCursor(std::ptr::null());
+        if !TOPMOST_DROPPED.swap(true, Ordering::SeqCst) {
+            SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+            debug_log("Task Manager in front: stepping back");
+        }
+        return;
+    }
+    if TOPMOST_DROPPED.swap(false, Ordering::SeqCst) {
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+    }
     let mut rect: RECT = std::mem::zeroed();
     if GetWindowRect(hwnd, &mut rect) != 0 && rect.right > rect.left && rect.bottom > rect.top {
         ClipCursor(&rect);
     }
-    let fg = GetForegroundWindow();
     if fg != hwnd {
         // Windows only lets the foreground thread hand over focus, so join
         // its input queue for a moment, take focus, then detach.
