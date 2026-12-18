@@ -132,5 +132,15 @@ jobs:
           With the GitHub CLI you can also verify where a file was built:
           \`gh attestation verify LockPaperScribbles.exe --repo $GITHUB_REPOSITORY\`
           EOF
+          # Put this version's section of CHANGELOG.md at the top of the notes.
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md?ref=$GITHUB_SHA" > CHANGELOG.md || true
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{p = ($2 == v); next} p' CHANGELOG.md | tr -d '\r' > whatsnew.md || true
+          if grep -q '[^[:space:]]' whatsnew.md 2>/dev/null; then
+            { echo "### What's new"; cat whatsnew.md; echo
+              echo "[Changes in every version]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md)"; echo
+              cat notes.md; } > notes-full.md
+            mv notes-full.md notes.md
+          fi
           gh release create "$GITHUB_REF_NAME" dist/LockPaperScribbles.exe dist/LockPaperScribbles-x86_64.AppImage dist/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --title "LockPaperScribbles $GITHUB_REF_NAME" --notes-file notes.md

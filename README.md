@@ -45,7 +45,7 @@ that needs the app.)
 
 ## Run it
 
-**Latest version: 0.1.7.** Check back for a new version!
+**Latest version: 0.1.7.** Check back for a new version! See [what's new](CHANGELOG.md).
 
 Just want a look first? [Try the browser demo](https://gtsirvou.github.io/LockPaperScribbles/demo/).
 The app also has a [website](https://gtsirvou.github.io/LockPaperScribbles/).
