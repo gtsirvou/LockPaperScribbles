@@ -20,6 +20,7 @@ use tauri::{AppHandle, WebviewWindow};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+use windows_sys::Win32::UI::Accessibility::{FILTERKEYS, HIGHCONTRASTW, MOUSEKEYS, STICKYKEYS, TOGGLEKEYS};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -359,6 +360,7 @@ pub fn helper_main(args: &[String]) {
         if hook.is_null() {
             return;
         }
+        let shortcuts = AccessShortcuts::turn_off();
         say("ready");
 
         // Quit when the app closes our stdin (on unlock, or if it dies).
@@ -378,7 +380,87 @@ pub fn helper_main(args: &[String]) {
             DispatchMessageW(&msg);
         }
         UnhookWindowsHookEx(hook);
+        shortcuts.restore();
         debug_log("hook removed");
+    }
+}
+
+/// Windows' accessibility shortcuts: Shift five times (Sticky Keys), holding
+/// Right Shift (Filter Keys) or Num Lock (Toggle Keys), and Left Alt+Left
+/// Shift with Num Lock (Mouse Keys) or Print Screen (High Contrast). Windows
+/// acts on them before any keyboard hook, so they can't be swallowed; their
+/// shortcuts are switched off during Kid Mode instead. The features
+/// themselves are left as they are. Nothing is written to the user's saved
+/// settings, and the helper puts the shortcuts back even if the app crashes.
+struct AccessShortcuts {
+    sticky: STICKYKEYS,
+    toggle: TOGGLEKEYS,
+    filter: FILTERKEYS,
+    mouse: MOUSEKEYS,
+    contrast: HIGHCONTRASTW,
+}
+
+/// "Shortcut enabled": the same bit in all five settings (SKF_, TKF_, FKF_,
+/// MKF_ and HCF_HOTKEYACTIVE).
+const HOTKEY_ACTIVE: u32 = 0x4;
+/// HCF_OPTION_NOTHEMECHANGE: don't re-apply the Windows theme.
+const NO_THEME_CHANGE: u32 = 0x1000;
+
+unsafe fn get_param<T>(action: u32, value: &mut T) {
+    let size = std::mem::size_of::<T>() as u32;
+    if SystemParametersInfoW(action, size, (value as *mut T).cast(), 0) == 0 {
+        debug_log(&format!("reading setting {action:#x} failed"));
+    }
+}
+
+unsafe fn set_param<T>(action: u32, value: &T) {
+    let size = std::mem::size_of::<T>() as u32;
+    if SystemParametersInfoW(action, size, (value as *const T).cast_mut().cast(), 0) == 0 {
+        debug_log(&format!("changing setting {action:#x} failed"));
+    }
+}
+
+impl AccessShortcuts {
+    unsafe fn turn_off() -> Self {
+        let mut a: AccessShortcuts = std::mem::zeroed();
+        a.sticky.cbSize = std::mem::size_of::<STICKYKEYS>() as u32;
+        a.toggle.cbSize = std::mem::size_of::<TOGGLEKEYS>() as u32;
+        a.filter.cbSize = std::mem::size_of::<FILTERKEYS>() as u32;
+        a.mouse.cbSize = std::mem::size_of::<MOUSEKEYS>() as u32;
+        a.contrast.cbSize = std::mem::size_of::<HIGHCONTRASTW>() as u32;
+        get_param(SPI_GETSTICKYKEYS, &mut a.sticky);
+        get_param(SPI_GETTOGGLEKEYS, &mut a.toggle);
+        get_param(SPI_GETFILTERKEYS, &mut a.filter);
+        get_param(SPI_GETMOUSEKEYS, &mut a.mouse);
+        get_param(SPI_GETHIGHCONTRAST, &mut a.contrast);
+        a.apply(!HOTKEY_ACTIVE);
+        debug_log("accessibility shortcuts off");
+        a
+    }
+
+    unsafe fn restore(&self) {
+        self.apply(!0);
+    }
+
+    /// Sets all five, keeping only the flags in `mask`. A shortcut that was
+    /// already off is not touched.
+    unsafe fn apply(&self, mask: u32) {
+        if self.sticky.dwFlags & HOTKEY_ACTIVE != 0 {
+            set_param(SPI_SETSTICKYKEYS, &STICKYKEYS { dwFlags: self.sticky.dwFlags & mask, ..self.sticky });
+        }
+        if self.toggle.dwFlags & HOTKEY_ACTIVE != 0 {
+            set_param(SPI_SETTOGGLEKEYS, &TOGGLEKEYS { dwFlags: self.toggle.dwFlags & mask, ..self.toggle });
+        }
+        if self.filter.dwFlags & HOTKEY_ACTIVE != 0 {
+            set_param(SPI_SETFILTERKEYS, &FILTERKEYS { dwFlags: self.filter.dwFlags & mask, ..self.filter });
+        }
+        if self.mouse.dwFlags & HOTKEY_ACTIVE != 0 {
+            set_param(SPI_SETMOUSEKEYS, &MOUSEKEYS { dwFlags: self.mouse.dwFlags & mask, ..self.mouse });
+        }
+        if self.contrast.dwFlags & HOTKEY_ACTIVE != 0 {
+            let dw_flags = (self.contrast.dwFlags & mask) | NO_THEME_CHANGE;
+            set_param(SPI_SETHIGHCONTRAST, &HIGHCONTRASTW { dwFlags: dw_flags, ..self.contrast });
+        }
     }
 }
 
@@ -415,6 +497,12 @@ unsafe fn enforce() {
         ClipCursor(&rect);
     }
     if fg != hwnd {
+        // Xbox Game Bar stays on screen after losing focus; Escape closes it.
+        let exe = exe_of(fg);
+        let game_bar = exe.to_ascii_lowercase().contains("gamebar");
+        if game_bar {
+            press_escape();
+        }
         // Windows only lets the foreground thread hand over focus, so join
         // its input queue for a moment, take focus, then detach.
         use windows_sys::Win32::System::Threading::AttachThreadInput;
@@ -430,14 +518,14 @@ unsafe fn enforce() {
         let class = class_of(fg);
         // Windows never hands focus back from the Start menu or search, so
         // close them the way a person would: press Escape.
-        let closed = !front && class == "Windows.UI.Core.CoreWindow";
+        let closed = !front && !game_bar && class == "Windows.UI.Core.CoreWindow";
         if closed {
             press_escape();
         }
         debug_log(&format!(
-            "enforce: fg was {fg:?} ({class}), ours {hwnd:?} ({}), now front={front}{}",
+            "enforce: fg was {fg:?} ({class}, {exe}), ours {hwnd:?} ({}), now front={front}{}",
             class_of(hwnd),
-            if closed { ", sent Escape" } else { "" }
+            if closed || game_bar { ", sent Escape" } else { "" }
         ));
     }
 }
@@ -463,6 +551,31 @@ unsafe fn class_of(h: HWND) -> String {
     let mut buf = [0u16; 128];
     let n = GetClassNameW(h, buf.as_mut_ptr(), buf.len() as i32);
     String::from_utf16_lossy(&buf[..n.max(0) as usize])
+}
+
+/// File name of the program a window belongs to.
+unsafe fn exe_of(h: HWND) -> String {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    let mut pid = 0u32;
+    if h.is_null() || GetWindowThreadProcessId(h, &mut pid) == 0 {
+        return "-".into();
+    }
+    let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+    if process.is_null() {
+        return "?".into();
+    }
+    let mut buf = [0u16; 512];
+    let mut len = buf.len() as u32;
+    let ok = QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut len) != 0;
+    CloseHandle(process);
+    if !ok {
+        return "?".into();
+    }
+    let path = String::from_utf16_lossy(&buf[..len as usize]);
+    path.rsplit('\\').next().unwrap_or("?").to_string()
 }
 
 fn mod_bit(vk: u16) -> u8 {
@@ -551,7 +664,11 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
             VK_LCONTROL if kb.scanCode & 0x200 != 0 => false,
             _ => {
                 let is_plain_mod = bit == M_CTRL || bit == M_SHIFT;
-                should_block(vk, mods_before, allow_layout) && (down || !is_plain_mod)
+                // Alt+letter opens overlays of games and graphics drivers.
+                // Only the press: the key may have gone down before Alt, and
+                // then Windows must see it come up. Ctrl+Alt is AltGr.
+                let alt_key = down && bit == 0 && mods_before & M_ALT != 0 && mods_before & M_CTRL == 0;
+                alt_key || should_block(vk, mods_before, allow_layout) && (down || !is_plain_mod)
             }
         };
         debug_log(&format!(
