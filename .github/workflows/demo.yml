@@ -47,6 +47,10 @@ jobs:
           version=$(python3 -c 'import json; print(json.load(open("src-tauri/tauri.conf.json"))["version"])')
           sed -i -E "s|<span class=\"ver\">[^<]*</span>|<span class=\"ver\">v$version</span>|g" _site/index.html
           grep -c "<span class=\"ver\">v$version</span>" _site/index.html
+          # A new address for the styles each time, so browsers never show the
+          # new page with an old copy of them.
+          sed -i "s|href=\"site.css\"|href=\"site.css?v=${GITHUB_SHA:0:10}\"|" _site/index.html
+          grep -c "site.css?v=" _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
