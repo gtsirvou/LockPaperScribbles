@@ -3,6 +3,18 @@
 Changes in each version of LockPaperScribbles, newest first.
 Download the latest version from the [website](https://gtsirvou.github.io/LockPaperScribbles/).
 
+## 0.2.0 (2026-12-26)
+
+The first version made for sharing. New here? LockPaperScribbles is a writing
+app for small kids: they bash the keyboard and colorful, dancing letters
+appear, while Kid Mode keeps them from closing the app or touching anything
+else on the computer.
+
+- **Fixed (Windows):** pressing Shift five times in Kid Mode no longer opens the
+  Sticky Keys prompt. Similar Windows keyboard shortcuts are switched off too,
+  and come back when you leave Kid Mode.
+- **Fixed (Windows):** Alt+G no longer opens a gaming overlay in Kid Mode.
+
 ## 0.1.7 (2026-12-18)
 
 - **Fixed:** Kid Mode no longer gets stuck after the computer is locked with
