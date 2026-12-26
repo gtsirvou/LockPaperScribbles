@@ -46,7 +46,22 @@ a { color: var(--accent-dark); }
   padding: 0 20px;
 }
 
-.hero { text-align: center; padding-top: 56px; }
+.hero { text-align: center; padding-top: 18px; }
+
+.top { margin: 0 0 22px; text-align: right; }
+.pill {
+  display: inline-block;
+  padding: 6px 16px;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--accent-dark);
+  font: 400 16px/1.4 "Fredoka", "Nunito", sans-serif;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+.pill:hover { background: var(--accent); color: var(--on-accent); }
+.pill:focus-visible { outline: 3px solid #ffb300; outline-offset: 3px; }
 
 .logo {
   margin: 0;
@@ -222,6 +237,6 @@ footer {
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .btn { transition: none; }
+  .btn, .pill { transition: none; }
   .btn:hover, .btn:focus-visible { transform: none; }
 }
