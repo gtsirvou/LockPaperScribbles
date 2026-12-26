@@ -71,13 +71,20 @@ How the downloads are built and signed: [Code signing policy](CODE_SIGNING_POLIC
 
 ## Donations
 
-LockPaperScribbles is free. If it makes your kids happy and you'd like to support it,
-you can chip in here:
+LockPaperScribbles is free, and I don't take donations for it. If it makes your kids
+happy, please help other kids instead:
 
-<!-- TODO: put the donation link here -->
-**Donation link coming soon.**
+**[Donate to the Hemedi Open Pediatric Clinic in Tanzania](https://whydonate.com/fundraising/ygeionomiki-frontida-paidion-sto-gongo-stin-tanzania)**
 
-Thank you! ♥
+Every six weeks, a Greek pediatrician and the local organization SANA examine more than
+300 children in six villages in rural Tanzania. Donations pay for medicine, medical
+supplies and getting seriously ill children to a hospital. The fundraiser is run by
+SANA together with Wheeling2help.
+
+The page opens in Greek. For English, click **Read more** and scroll down: the full
+English text is below the Greek.
+
+The money goes straight to the fundraiser, not to this app. Thank you! ♥
 
 ## License
 

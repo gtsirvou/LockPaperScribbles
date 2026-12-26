@@ -1,14 +1,15 @@
 /* Landing page for LockPaperScribbles (GitHub Pages).
-   The fonts come from the browser demo, published next to this page. */
+   The page has its own copies of its two fonts (site/fonts, SIL Open Font
+   License), so changing the app's fonts never affects it. */
 @font-face {
   font-family: "Fredoka";
   font-display: swap;
-  src: url(demo/fonts/fredoka-latin-400-normal.woff2) format("woff2");
+  src: url(fonts/fredoka-latin-400-normal.woff2) format("woff2");
 }
 @font-face {
   font-family: "Nunito";
   font-display: swap;
-  src: url(demo/fonts/nunito-latin-400-normal.woff2) format("woff2");
+  src: url(fonts/nunito-latin-400-normal.woff2) format("woff2");
 }
 
 /* The app's light theme: Rosé Pine Dawn page and text (MIT,
@@ -203,6 +204,14 @@ kbd {
 }
 .private h2 { margin-bottom: 10px; }
 .private p { margin: 0; }
+
+.charity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.charity p { max-width: 640px; margin: 18px 0 0; color: var(--muted); }
 
 footer {
   text-align: center;
