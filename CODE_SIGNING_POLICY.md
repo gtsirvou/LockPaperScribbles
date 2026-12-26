@@ -1,10 +1,10 @@
 # Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-The Windows release files of LockPaperScribbles are to be signed this way. Signing
-is being set up: releases published before it is in place (v0.1.1 and
-earlier) are not signed.
+**The releases of LockPaperScribbles are not signed yet.** The plan is to use the
+free code signing for open source projects provided by
+[SignPath.io](https://about.signpath.io), with a certificate by
+[SignPath Foundation](https://signpath.org), once the app has more users. This
+page describes how releases are built today and the rules signing will follow.
 
 ## How releases are built and signed
 
@@ -13,7 +13,7 @@ earlier) are not signed.
   never on a personal computer.
 - Each release lists SHA-256 checksums and carries a build-provenance
   attestation that ties the files to the commit and workflow that built them.
-- Every signing request is approved by hand by an approver (below) before
+- Once signing is in place, every signing request is approved by hand by an approver (below) before
   anything is signed.
 
 ## Team roles
@@ -40,6 +40,7 @@ what it stores and reads, all of it on the local computer.
 
 ## System changes and uninstalling
 
-The app installs nothing and changes no system settings. Kid Mode's keyboard
-and mouse lock lasts only while Kid Mode is on. To remove the app, delete the
+The app installs nothing and changes no saved system settings. Kid Mode's
+keyboard and mouse lock lasts only while Kid Mode is on; so does switching off
+the Windows accessibility shortcuts (such as pressing Shift five times). To remove the app, delete the
 program file and its data folders, as listed in the README.

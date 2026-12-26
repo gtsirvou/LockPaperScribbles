@@ -1,4 +1,4 @@
-# LockPaperScribbles — spec (v0.1)
+# LockPaperScribbles — spec (v0.2)
 
 A writing app for small kids. A parent starts **Kid Mode**, the app takes over the
 screen, and the kid can mash the keyboard and mouse without reaching anything else
@@ -17,7 +17,10 @@ on the computer. Only a secret key combination gets back out.
 - **Windows:** low-level keyboard hook blocks Win keys, Alt+Tab, Alt+Esc, Alt+F4,
   Alt+Space, Ctrl+Esc, Ctrl+Shift+Esc, the menu key and media/browser/launch
   keys; it runs in a helper process. The mouse is clipped to the window.
-  Ctrl+Alt+Del and Win+L can't be blocked (Windows reserves them).
+  Alt with any other key is swallowed too (AltGr still types). Accessibility
+  shortcuts (5x Shift and similar) are switched off during Kid Mode, then put
+  back. Ctrl+Alt+Del and Win+L can't be blocked (Windows reserves them): the
+  lock pauses, starts afresh on return, and lets Task Manager come in front.
 - **Linux X11:** keyboard and pointer are grabbed by the window (pointer confined).
 - **Linux Wayland:** best effort (fullscreen + keep above + grab attempt);
   parent mode shows a warning that some system shortcuts can't be blocked.
@@ -27,7 +30,7 @@ on the computer. Only a secret key combination gets back out.
   is forgotten, Ctrl+Alt+Del / a text console is the way out. If the app dies,
   the OS drops the hook and grabs automatically.
 - Keyboard language: the kid may switch it (Alt+Shift, Win+Space, Ctrl+Shift)
-  unless the parent unticks "Kid can switch keyboard language".
+  unless the parent unticks "Kid can switch language".
 
 ## Writing page
 - Big letters on a page that wraps and scrolls; letter size set by the parent.
@@ -44,8 +47,8 @@ on the computer. Only a secret key combination gets back out.
 ## Writing modes
 Chosen with big toolbar buttons (clickable in Kid Mode). A mode change applies to
 letters typed from then on; each letter keeps its own style.
-1. **Normal** — plain, in the parent's Normal font (default Didact Gothic, made for
-   learning to read; has Greek).
+1. **Normal** — plain, in the parent's Normal font (default Google Sans, which
+   covers every supported alphabet).
 2. **Colorful** — random color from a curated bright palette.
 3. **Funky** — colorful + random font from the fonts the parent picked.
 4. **Animated** — funky + a random entrance (pop, bounce, spin, drop, jelly,
@@ -69,16 +72,18 @@ letters typed from then on; each letter keeps its own style.
 - App starts here; big **Start Kid Mode** button.
 - Change exit combo, letter size slider, enable/disable modes, animations
   (see above), new (clear) page.
-- Font picker: 73 bundled OFL fonts; choose the Normal font and the set used by
+- Font picker: 55 bundled OFL fonts; choose the Normal font and the set used by
   Funky/Animated (at least one). Each card shows a box per language group it
   supports; chips filter by language. Thick/Thin tick boxes (measured stroke
   width) limit which picked fonts Funky uses. A letter only gets a font that
-  can draw it; otherwise Normal font, then Noto fallbacks.
+  can draw it; otherwise Normal font, then Google Sans and other fallbacks.
 - **Add from this computer…**: lists installed fonts (one regular face per
   family, icon fonts left out) with previews, search and language filters.
   **Add from a file…**: .ttf/.otf/.ttc/.woff from anywhere. Either way the font
   is checked, copied to the data folder's `fonts/`, loaded at every start, and
   removable (two clicks). Letters in a removed font fall back to the Normal font.
+- Light and dark theme (sun/moon switch near the bottom right); saved pictures
+  are always light. The version is in the title bar.
 - Page and styles autosave and come back on next launch.
 - **Save picture:** a PNG of the whole page (letters at rest, in their colors
   and fonts) goes to Pictures/LockPaperScribbles with the date and time in the
@@ -86,5 +91,5 @@ letters typed from then on; each letter keeps its own style.
   Ctrl+Shift+Alt+P by default, changeable; it can't be the same as the exit
   keys. A camera flash and "Picture saved!" show it worked.
 
-## Not in v0.1
-Sounds, export/print, gallery of pages, PIN/grown-up check.
+## Not included
+Sounds, printing, gallery of pages, PIN/grown-up check.

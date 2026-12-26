@@ -64,8 +64,10 @@ are on the [Releases page](https://github.com/gtsirvou/LockPaperScribbles/releas
 Then click **Start Kid Mode** and hand over the keyboard. To get out, press
 **Ctrl + Shift + Alt + K**.
 
-> Forgot the exit keys? Press **Ctrl + Alt + Del**, open **Task Manager** and
-> end **LockPaperScribbles**. Nothing is lost: the page saves as the kid types.
+> Forgot the exit keys? On Windows, press **Ctrl + Alt + Del**, open **Task
+> Manager** and end **LockPaperScribbles**. On Linux, see
+> [What Kid Mode blocks](#what-kid-mode-blocks). Nothing is lost: the page saves
+> as the kid types.
 
 How the downloads are built and signed: [Code signing policy](CODE_SIGNING_POLICY.md).
 
@@ -122,15 +124,22 @@ for the strongest lock.
 
 ### What Kid Mode blocks
 
-- **Windows:** Win key, Alt (so no Alt+Tab, Alt+F4, Alt+Esc, Alt+Space or window
-  menu; AltGr still types letters), F10, Ctrl+Esc, Ctrl+Shift+Esc, the menu key,
-  media/browser keys; the mouse can't leave the window
-  and the app takes focus back if something else grabs it. Ctrl+Alt+Del and Win+L
-  can't be blocked (Windows reserves them). The key blocking runs in a hidden
+- **Windows:** Win key, Alt (so no Alt+Tab, Alt+F4, Alt+Esc, Alt+Space, window
+  menu or Alt+key overlays; AltGr still types letters), F10, Ctrl+Esc,
+  Ctrl+Shift+Esc, the menu key, media/browser keys; the mouse can't leave the
+  window and the app takes focus back if something else grabs it (Xbox Game Bar
+  is closed if it opens). Ctrl+Alt+Del and Win+L can't be blocked (Windows
+  reserves them): Kid Mode pauses meanwhile and carries on afterwards, and Task
+  Manager may open in front of the app. The key blocking runs in a hidden
   second copy of `lockpaperscribbles.exe` (Windows doesn't pass key presses to a hook
   inside the app while the app is in front); it exits with the app, even after
   a crash.
-- **Keyboard language:** with "Kid can switch keyboard language" ticked (the
+- **Windows accessibility shortcuts:** Shift five times (Sticky Keys), holding
+  Right Shift (Filter Keys) or Num Lock (Toggle Keys), and Left Alt+Left Shift
+  with Num Lock (Mouse Keys) or Print Screen (High Contrast). Windows acts on
+  these before any key filter, so their shortcuts are switched off during Kid
+  Mode and put back afterwards. The features themselves stay as you set them.
+- **Keyboard language:** with "Kid can switch language" ticked (the
   default), Alt+Shift, Win+Space and Ctrl+Shift switch to the next installed
   language in Kid Mode; untick it to keep the language fixed. On Linux only
   switch keys set up in X itself (e.g. `grp:alt_shift_toggle`) work during the
@@ -151,13 +160,15 @@ wipe the page.
 
 ### Troubleshooting switches
 
-Environment variables (Windows):
+Environment variables:
 
-- `LPS_DEBUG=1` logs every key the lock sees to `%TEMP%\LockPaperScribbles-debug.log`.
+- `LPS_DEBUG=1` logs every key the lock sees to `%TEMP%\LockPaperScribbles-debug.log`
+  (Windows), or prints each step of the lock, without keys, in the terminal (Linux).
 - `LPS_AUTOLOCK=1` starts Kid Mode at launch.
 - `LPS_SKIP=hook,enforce,keylock,fullscreen,topmost` leaves out parts of Kid
   Mode (the key-blocking helper, focus/mouse keeping, the web engine's key
   capture, fullscreen, always-on-top), to find which one causes a problem.
+  On Linux the parts are `grab,keepabove,present,fullscreen,topmost`.
 
 ### Animations
 
@@ -188,13 +199,13 @@ what the app does and doesn't do.
 - **Keys are blocked, never kept.** On Windows the key filter (a low-level
   keyboard hook) runs in a hidden second copy of `lockpaperscribbles.exe` that starts
   with Kid Mode and exits when Kid Mode ends, the app closes, or the app
-  crashes. For each key it only decides "block or let through"; the only things
-  it tells the app are "the exit keys were pressed" and "switch the keyboard
-  language". Letters reach the page through the normal window, like in any app.
+  crashes. For each key it only decides "block or let through", and it switches the
+  keyboard language itself; the only things it tells the app are "I'm ready"
+  and "the exit keys were pressed". Letters reach the page through the normal window, like in any app.
   On Linux the app grabs the keyboard and pointer through GTK (X11) instead.
   Outside Kid Mode there is no hook and no grab.
-- **The debug log is off unless you switch it on.** Started with `LPS_DEBUG=1`,
-  the app writes the code of every key the lock sees to
+- **The debug log is off unless you switch it on.** Started with `LPS_DEBUG=1`
+  on Windows, the app writes the code of every key the lock sees to
   `%TEMP%\LockPaperScribbles-debug.log`, which reveals what was typed. Use it only for
   troubleshooting and delete the file afterwards.
 - **What it stores, and where:** the page and settings in `state.json`, and
@@ -210,17 +221,20 @@ what the app does and doesn't do.
   **Add from this computer…**, font files inside the system's font folders
   (the Rust side refuses any other path). The page has only Tauri's core
   permissions: no shell, file-system, HTTP or clipboard plugins.
-- **No admin rights.** Nothing is installed system-wide and no system settings
-  are changed. While Kid Mode is on the window stays on top, full-screen and
-  holds the mouse; all of that ends with Kid Mode.
+- **No admin rights.** Nothing is installed system-wide and no saved system
+  settings are changed. While Kid Mode is on the window stays on top,
+  full-screen and holds the mouse, and on Windows the accessibility shortcuts
+  above are off; all of that ends with Kid Mode, even if the app crashes. (If
+  you end the hidden second copy itself in Task Manager, the shortcuts come
+  back the next time you sign in to Windows.)
 - **Built in the open.** Release files are built by GitHub Actions from the
   public source (`.github/workflows/build.yml`), not on anyone's PC. Each
   release lists SHA-256 checksums and has a build attestation; with the GitHub
   CLI, `gh attestation verify LockPaperScribbles.exe --repo gtsirvou/LockPaperScribbles` shows
   which commit and workflow built the file.
 - **Unsigned for now.** Windows SmartScreen will say "unknown publisher", and
-  some antivirus tools may be wary of a keyboard hook. Free signing through
-  SignPath Foundation is being set up; see the
+  some antivirus tools may be wary of a keyboard hook. The plan is to get free
+  signing through SignPath Foundation once the app has more users; see the
   [Code signing policy](CODE_SIGNING_POLICY.md). Build it yourself from this
   source (below) if you'd rather not trust a downloaded exe.
 
@@ -239,8 +253,7 @@ Grown-ups pick fonts in the app: the **Fonts** button sets the Normal-mode font
 and which fonts Funky/Animated modes use. Each card shows boxes for the
 languages the font can write, and the chips above the grid filter by language.
 "Thick fonts" / "Thin fonts" tick boxes keep Funky from mixing very heavy and
-very light fonts (the app sorts fonts by measuring their stroke width; the
-Rubik display fonts always count as thick).
+very light fonts (the app sorts fonts by measuring their stroke width).
 Defaults: Google Sans for Normal (it covers every language above); for Funky,
 24 eye-catching fonts mixing heavy and light: Pacifico, Press Start 2P, Chewy,
 Bubblegum Sans, Gochi Hand, Comic Relief, Playpen Sans, Mansalva, Bagel Fat One,
@@ -299,7 +312,9 @@ AppImage to `dist/`. Its output is saved to `build-linux.log`.
 `src-tauri/tauri.conf.json`) makes GitHub Actions build both files and publish
 the release. Bump the version in `package.json`, `package-lock.json`,
 `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`,
-and the **Latest version** line under *Run it* above. The app's title bar takes
+and the **Latest version** line under *Run it* above, and add a section for the
+version to [CHANGELOG.md](CHANGELOG.md): it becomes "What's new" on the release
+page. The app's title bar takes
 its version from the build; the website's download buttons take theirs from
 `tauri.conf.json` when the site is published. Every push to `main` also builds both, as downloadable workflow
 artifacts kept for 7 days.
@@ -324,6 +339,7 @@ src-tauri/src/
 .github/workflows/
   build.yml          builds the exe and AppImage; publishes releases on v* tags
   demo.yml           publishes the website (site/) and the browser demo (src/) on GitHub Pages
-site/                the website's landing page (index.html, site.css)
+  wayland-test.yml   tests the Linux lock under a Wayland desktop (run by hand)
+site/                the website's landing page, with its own two fonts
 docs/                README pictures (demo.gif, screenshot.png)
 ```
